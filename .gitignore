@@ -53,3 +53,14 @@ dkms.conf
 
 # debug information files
 *.dwo
+
+# QNX / Momentics build output and IDE files
+x86_64*/
+aarch64*/
+Debug/
+.metadata/
+.settings/
+
+# Python (host scripts)
+__pycache__/
+*.pyc
