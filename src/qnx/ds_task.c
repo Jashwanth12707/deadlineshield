@@ -8,6 +8,8 @@
 #define TOTAL_CYCLES 20
 #define WORK_MS 2
 
+#define CSV_FILE "/tmp/deadlineshield_baseline.csv"
+
 static int64_t to_ns(struct timespec t)
 {
     return (int64_t)t.tv_sec * 1000000000LL + t.tv_nsec;
@@ -27,13 +29,28 @@ static void simulate_work(void)
 
     clock_gettime(CLOCK_MONOTONIC, &start);
 
-    do {
+    do
+    {
         clock_gettime(CLOCK_MONOTONIC, &now);
     } while (to_ns(now) - to_ns(start) < WORK_MS * 1000000LL);
 }
 
 int main(void)
 {
+    /* Open CSV file */
+    FILE *fp = fopen(CSV_FILE, "w");
+
+    if (fp == NULL)
+    {
+        perror("Failed to create CSV file");
+        return 1;
+    }
+
+    /* Write CSV header */
+    fprintf(fp,
+            "cycle,release_time_ms,actual_start_ms,finish_time_ms,"
+            "start_latency_ms,response_time_ms,deadline_status\n");
+
     struct timespec initial;
     clock_gettime(CLOCK_MONOTONIC, &initial);
 
@@ -45,7 +62,8 @@ int main(void)
     printf("Period: %d ms | Deadline: %d ms\n\n",
            PERIOD_MS, DEADLINE_MS);
 
-    for (int i = 0; i < TOTAL_CYCLES; i++) {
+    for (int i = 0; i < TOTAL_CYCLES; i++)
+    {
 
         int64_t release_ns = start_time + (i * period_ns);
 
@@ -53,43 +71,85 @@ int main(void)
 
         /* Wait until the scheduled release time */
         int rc;
-        do {
+
+        do
+        {
             rc = clock_nanosleep(
                 CLOCK_MONOTONIC,
                 TIMER_ABSTIME,
                 &release_time,
-                NULL
-            );
+                NULL);
         } while (rc == EINTR);
 
+        if (rc != 0)
+        {
+            fprintf(stderr, "clock_nanosleep failed: %d\n", rc);
+            fclose(fp);
+            return 1;
+        }
+
+        /* Capture actual start time */
         struct timespec actual_start;
         clock_gettime(CLOCK_MONOTONIC, &actual_start);
 
         /* Simulate workload */
         simulate_work();
 
+        /* Capture finish time */
         struct timespec finish;
         clock_gettime(CLOCK_MONOTONIC, &finish);
 
-        int64_t start_latency = to_ns(actual_start) - release_ns;
-        int64_t response_time = to_ns(finish) - release_ns;
+        int64_t actual_start_ns = to_ns(actual_start);
+        int64_t finish_ns = to_ns(finish);
+
+        int64_t start_latency = actual_start_ns - release_ns;
+        int64_t response_time = finish_ns - release_ns;
 
         int missed = response_time > deadline_ns;
 
+        /* Convert timestamps to milliseconds relative to experiment start */
+        double release_ms = (release_ns - start_time) / 1000000.0;
+        double actual_start_ms = (actual_start_ns - start_time) / 1000000.0;
+        double finish_ms = (finish_ns - start_time) / 1000000.0;
+
+        double start_latency_ms = start_latency / 1000000.0;
+        double response_time_ms = response_time / 1000000.0;
+
+        const char *status = missed ? "MISSED" : "MET";
+
+        /* Write measurement to CSV */
+        fprintf(fp,
+                "%d,%.3f,%.3f,%.3f,%.3f,%.3f,%s\n",
+                i + 1,
+                release_ms,
+                actual_start_ms,
+                finish_ms,
+                start_latency_ms,
+                response_time_ms,
+                status);
+
+        /* Print measurement to console */
         printf(
             "Cycle %02d | Start latency: %6.3f ms | "
-            "Response: %6.3f ms |Finish time: %6.3f ms | Deadline: %s\n",
+            "Response: %6.3f ms | Finish: %6.3f ms | Deadline: %s\n",
             i + 1,
-            start_latency / 1000000.0,
-            response_time / 1000000.0,
-			finish,
-            missed ? "MISSED" : "MET"
-        );
+            start_latency_ms,
+            response_time_ms,
+            finish_ms,
+            status);
 
         fflush(stdout);
     }
 
+    /* Close CSV file */
+    if (fclose(fp) != 0)
+    {
+        perror("Failed to close CSV file");
+        return 1;
+    }
+
     printf("\nPeriodic Task Completed.\n");
+    printf("CSV saved at: %s\n", CSV_FILE);
 
     return 0;
 }

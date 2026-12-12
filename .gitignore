@@ -64,3 +64,6 @@ Debug/
 # Python (host scripts)
 __pycache__/
 *.pyc
+
+
+.project
