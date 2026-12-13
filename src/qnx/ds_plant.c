@@ -1,9 +1,16 @@
 #include <stdio.h>
 #include <stdlib.h>
-#include <math.h>
 #include <stdint.h>
+#include <math.h>
 #include <time.h>
 #include <errno.h>
+#include <pthread.h>
+#include <sys/dispatch.h>
+#include <sys/neutrino.h>
+#include <string.h>
+#include <unistd.h>
+
+#include "ds_common.h"
 
 /*
  * DeadlineShield
@@ -98,6 +105,19 @@ typedef struct {
     double lateral_acceleration;
 
 } vehicle_derivative_t;
+
+/* =========================================
+   IPC SERVER - SHARED VEHICLE STATE
+   ========================================= */
+
+/* Latest vehicle state available to other processes */
+static ds_vehicle_state_t shared_vehicle_state;
+
+/* Protects shared_vehicle_state from concurrent access */
+static pthread_mutex_t state_mutex = PTHREAD_MUTEX_INITIALIZER;
+
+/* QNX named-channel attachment */
+static name_attach_t *plant_attachment = NULL;
 
 /* -------------------------------------------------
    Vehicle parameter initialisation
@@ -400,12 +420,131 @@ static vehicle_input_t generate_input(double time_seconds)
     return input;
 }
 
-/* -------------------------------------------------
-   Main simulation
-   ------------------------------------------------- */
+/* =========================================
+   QNX IPC SERVER
+   ========================================= */
+
+static void *ipc_server(void *arg)
+{
+    (void)arg;
+
+    ds_vehicle_request_t request;
+    ds_vehicle_response_t response;
+
+    printf("[PLANT] IPC server started.\n");
+
+    while (1)
+    {
+        int rcvid;
+
+        /*
+         * Wait for a message from another process.
+         */
+        rcvid = MsgReceive(
+            plant_attachment->chid,
+            &request,
+            sizeof(request),
+            NULL
+        );
+
+        if (rcvid == -1)
+        {
+            if (errno == EINTR)
+                continue;
+
+            perror("[PLANT] MsgReceive failed");
+            break;
+        }
+
+        /*
+         * Ignore pulses for this initial implementation.
+         */
+        if (rcvid == 0)
+            continue;
+
+        memset(&response, 0, sizeof(response));
+
+        /*
+         * Process the incoming request.
+         */
+        if (request.type == DS_MSG_GET_VEHICLE_STATE)
+        {
+            pthread_mutex_lock(&state_mutex);
+
+            response.state = shared_vehicle_state;
+
+            pthread_mutex_unlock(&state_mutex);
+
+            response.status = DS_STATUS_OK;
+
+            printf(
+                "[PLANT] Vehicle state requested. Sequence: %llu\n",
+                (unsigned long long)response.state.sequence_number
+            );
+        }
+        else
+        {
+            response.status = DS_STATUS_ERROR;
+        }
+
+        /*
+         * Reply to the requesting process.
+         */
+        if (MsgReply(
+                rcvid,
+                0,
+                &response,
+                sizeof(response)
+            ) == -1)
+        {
+            perror("[PLANT] MsgReply failed");
+        }
+    }
+
+    return NULL;
+}
+
+static void sleep_until(const struct timespec *deadline)
+{
+    struct timespec now;
+    struct timespec remaining;
+
+    while (1)
+    {
+        clock_gettime(CLOCK_MONOTONIC, &now);
+
+        remaining.tv_sec = deadline->tv_sec - now.tv_sec;
+        remaining.tv_nsec = deadline->tv_nsec - now.tv_nsec;
+
+        if (remaining.tv_nsec < 0)
+        {
+            remaining.tv_sec--;
+            remaining.tv_nsec += 1000000000L;
+        }
+
+        if (remaining.tv_sec < 0 ||
+            (remaining.tv_sec == 0 && remaining.tv_nsec <= 0))
+        {
+            return;
+        }
+
+        if (nanosleep(&remaining, NULL) == -1 && errno != EINTR)
+        {
+            return;
+        }
+    }
+}
+
+/* =========================================
+   MAIN SIMULATION + QNX IPC SERVER
+   ========================================= */
 
 int main(void)
 {
+    /* -------------------------------------
+       1. INITIALISE VEHICLE STATE
+       ------------------------------------- */
+
     vehicle_state_t vehicle = {
         .x = 0.0,
         .y = 0.0,
@@ -419,60 +558,235 @@ int main(void)
         .steering_angle = 0.0
     };
 
+
+    /* -------------------------------------
+       2. INITIALISE SHARED VEHICLE STATE
+       ------------------------------------- */
+
+    pthread_mutex_lock(&state_mutex);
+
+    /* Vehicle position */
+    shared_vehicle_state.x_m = vehicle.x;
+    shared_vehicle_state.y_m = vehicle.y;
+
+    /* Vehicle velocity */
+    shared_vehicle_state.speed_mps = vehicle.vx;
+    shared_vehicle_state.lateral_velocity_mps = vehicle.vy;
+
+    /* Vehicle orientation */
+    shared_vehicle_state.heading_rad = vehicle.psi;
+    shared_vehicle_state.yaw_rate_radps = vehicle.yaw_rate;
+    shared_vehicle_state.steering_angle_rad =
+        vehicle.steering_angle;
+
+    /* Vehicle dynamics */
+    shared_vehicle_state.lateral_acceleration_mps2 = 0.0;
+
+    /* Braking environment */
+    shared_vehicle_state.distance_to_obstacle_m = 40.0;
+    shared_vehicle_state.braking_deceleration_mps2 = 8.0;
+
+    /* Measurement sequence */
+    shared_vehicle_state.sequence_number = 0;
+
+    pthread_mutex_unlock(&state_mutex);
+
+
+    /* -------------------------------------
+       3. REGISTER QNX IPC CHANNEL
+       ------------------------------------- */
+
+    plant_attachment = name_attach(
+        NULL,
+        DS_CHANNEL_NAME,
+        0
+    );
+
+    if (plant_attachment == NULL)
+    {
+        perror("[PLANT] name_attach failed");
+        return EXIT_FAILURE;
+    }
+
+    printf("[PLANT] IPC service registered: %s\n",
+           DS_CHANNEL_NAME);
+
+
+    /* -------------------------------------
+       4. CREATE IPC SERVER THREAD
+       ------------------------------------- */
+
+    pthread_t ipc_thread;
+
+    int thread_status = pthread_create(
+        &ipc_thread,
+        NULL,
+        ipc_server,
+        NULL
+    );
+
+    if (thread_status != 0)
+    {
+        fprintf(stderr,
+                "[PLANT] pthread_create failed: %s\n",
+                strerror(thread_status));
+
+        name_detach(plant_attachment, 0);
+
+        return EXIT_FAILURE;
+    }
+
+    printf("[PLANT] IPC server thread created.\n");
+
+
+    /* -------------------------------------
+       5. DISPLAY SIMULATION INFORMATION
+       ------------------------------------- */
+
     printf("\n");
     printf("========================================\n");
     printf(" DeadlineShield - Vehicle Plant\n");
-    printf(" CommonRoad BMW 3-Series Dynamic Bicycle\n");
+    printf(" Dynamic Bicycle Model\n");
     printf("========================================\n");
 
     printf("Mass: %.2f kg\n", VEHICLE_MASS);
     printf("Wheelbase: %.3f m\n", WHEELBASE);
     printf("Yaw inertia: %.2f kg m2\n", YAW_INERTIA);
-    printf("Simulation step: %.3f seconds\n", SIMULATION_DT);
 
-    printf("\nStarting simulation...\n\n");
+    printf("Simulation step: %.3f seconds\n",
+           SIMULATION_DT);
 
-    printf(
-        "Time | X | Y | Speed | Lat.V | Heading | "
-        "Yaw Rate | Lat.Accel | Steering\n"
-    );
+    printf("IPC publication period: 0.100 seconds\n");
 
-    for (int step = 0; step < SIMULATION_STEPS; step++) {
+    printf("\n");
 
-        double simulation_time = step * SIMULATION_DT;
+    printf("Time | X | Y | Speed | Lat.V | Heading | "
+           "Yaw Rate | Lat.Accel | Steering\n");
+
+    printf("------------------------------------------------"
+           "---------------------------------------------\n");
+
+
+    /* -------------------------------------
+       6. CONTINUOUS SIMULATION LOOP
+       ------------------------------------- */
+
+    uint64_t step = 0;
+
+    struct timespec next_release;
+
+    clock_gettime(CLOCK_MONOTONIC, &next_release);
+
+    printf("\n========================================\n");
+    printf(" CONTINUOUS VEHICLE SIMULATION STARTED\n");
+    printf("========================================\n");
+
+    printf("Integration period     : %.3f seconds\n",
+           SIMULATION_DT);
+
+    printf("IPC publication period : 0.100 seconds\n");
+
+    printf("Initial vehicle speed  : %.3f m/s\n",
+           vehicle.vx);
+
+    printf("\n");
+
+    while (1)
+    {
+        /* -------------------------------------
+           6.1 SCHEDULE NEXT SIMULATION RELEASE
+           ------------------------------------- */
+
+        next_release.tv_nsec +=
+            (long)(SIMULATION_DT * 1000000000.0);
+
+        if (next_release.tv_nsec >= 1000000000L)
+        {
+            next_release.tv_sec++;
+            next_release.tv_nsec -= 1000000000L;
+        }
+
+        double simulation_time =
+            (step + 1) * SIMULATION_DT;
+
+
+        /* -------------------------------------
+           6.2 GENERATE DRIVER INPUT
+           ------------------------------------- */
 
         vehicle_input_t input =
-            generate_input(simulation_time);
+            generate_input((double)step * SIMULATION_DT);
+
+
+        /* -------------------------------------
+           6.3 INTEGRATE VEHICLE DYNAMICS
+           ------------------------------------- */
 
         if (integrate_vehicle(
                 &vehicle,
                 &input,
-                SIMULATION_DT) != 0) {
-
+                SIMULATION_DT) != 0)
+        {
             fprintf(stderr,
-                    "Vehicle model became invalid at step %d\n",
-                    step);
+                    "[PLANT] Vehicle model became invalid "
+                    "at step %llu\n",
+                    (unsigned long long)step);
 
-            return EXIT_FAILURE;
+            break;
         }
 
-        /* Print every 100 ms */
 
-        if (step % 10 == 0) {
+        /* -------------------------------------
+           6.4 PUBLISH COMPLETE VEHICLE STATE
+               EVERY 100 ms
+           ------------------------------------- */
 
+        if ((step + 1) % 10 == 0)
+        {
             vehicle_derivative_t measurement;
 
             if (calculate_derivatives(
                     &vehicle,
                     &input,
-                    &measurement) != 0) {
-
+                    &measurement) != 0)
+            {
                 fprintf(stderr,
-                        "Measurement calculation failed at step %d\n",
-                        step);
+                        "[PLANT] Measurement calculation failed.\n");
 
-                return EXIT_FAILURE;
+                break;
             }
+
+            pthread_mutex_lock(&state_mutex);
+
+            /* Vehicle position */
+            shared_vehicle_state.x_m = vehicle.x;
+            shared_vehicle_state.y_m = vehicle.y;
+
+            /* Vehicle velocity */
+            shared_vehicle_state.speed_mps = vehicle.vx;
+            shared_vehicle_state.lateral_velocity_mps = vehicle.vy;
+
+            /* Vehicle orientation */
+            shared_vehicle_state.heading_rad = vehicle.psi;
+            shared_vehicle_state.yaw_rate_radps = vehicle.yaw_rate;
+            shared_vehicle_state.steering_angle_rad =
+                vehicle.steering_angle;
+
+            /* Vehicle dynamics */
+            shared_vehicle_state.lateral_acceleration_mps2 =
+                measurement.lateral_acceleration;
+
+            /* Braking environment */
+            shared_vehicle_state.distance_to_obstacle_m = 40.0;
+            shared_vehicle_state.braking_deceleration_mps2 = 8.0;
+
+            /* Measurement sequence */
+            shared_vehicle_state.sequence_number = step + 1;
+
+            pthread_mutex_unlock(&state_mutex);
+
+
+            /* Display complete telemetry */
 
             printf(
                 "%.2f | %.3f | %.3f | %.3f | %.3f | "
@@ -488,10 +802,61 @@ int main(void)
                 measurement.lateral_acceleration,
                 vehicle.steering_angle
             );
+
+            fflush(stdout);
         }
+
+
+        /* -------------------------------------
+           6.5 ADVANCE SIMULATION STEP
+           ------------------------------------- */
+
+        step++;
+
+
+        /* -------------------------------------
+           6.6 MAINTAIN 10 ms SIMULATION PERIOD
+           ------------------------------------- */
+
+        sleep_until(&next_release);
     }
 
-    printf("\nSimulation completed successfully.\n");
+
+    /* -------------------------------------
+       7. SIMULATION SHUTDOWN
+       ------------------------------------- */
+
+    printf("\n========================================\n");
+    printf(" VEHICLE SIMULATION STOPPED\n");
+    printf("========================================\n");
+
+    printf("Total integration steps : %llu\n",
+           (unsigned long long)step);
+
+    printf("Final simulation time   : %.2f seconds\n",
+           step * SIMULATION_DT);
+
+    printf("Final vehicle position  : X = %.3f m, Y = %.3f m\n",
+           vehicle.x,
+           vehicle.y);
+
+    printf("Final vehicle speed     : %.3f m/s\n",
+           vehicle.vx);
+
+    printf("Final heading           : %.4f rad\n",
+           vehicle.psi);
+
+    printf("Final yaw rate          : %.4f rad/s\n",
+           vehicle.yaw_rate);
+
+    printf("Final steering angle    : %.4f rad\n",
+           vehicle.steering_angle);
+
+    printf("[PLANT] Detaching IPC service...\n");
+
+    name_detach(plant_attachment, 0);
+
+    printf("[PLANT] Shutdown complete.\n");
 
     return EXIT_SUCCESS;
 }
