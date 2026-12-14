@@ -8,203 +8,16 @@
 #include <time.h>
 #include <signal.h>
 #include <string.h>
-
 #include "ds_common.h"
-
-/*
- * DeadlineShield - Braking Workload
- *
- * Responsibilities:
- * 1. Calculate theoretical stopping distance.
- * 2. Calculate required braking deceleration.
- * 3. Determine whether emergency braking is necessary.
- * 4. Determine whether the vehicle can stop
- *    within the available obstacle distance.
- *
- * This is a simulation workload.
- * It does not directly control physical brakes.
- */
-
-/* =========================================
-   CONFIGURATION
-   ========================================= */
-
-#define BRAKE_SAFETY_MARGIN_M    5.0
-
-/* =========================================
-   BRAKING INPUT
-   ========================================= */
-
-typedef struct {
-    double speed_mps;
-    double obstacle_distance_m;
-    double available_deceleration_mps2;
-
-    uint64_t sequence_number;
-
-} brake_input_t;
-
-/* =========================================
-   BRAKING OUTPUT
-   ========================================= */
-
-typedef struct {
-    double stopping_distance_m;
-    double required_deceleration_mps2;
-
-    int emergency_braking_required;
-    int safe_to_stop;
-
-    uint64_t sequence_number;
-
-} brake_output_t;
-
-/* =========================================
-   INPUT VALIDATION
-   ========================================= */
-
-static int validate_input(const brake_input_t *input)
-{
-    if (input == NULL)
-        return -1;
-
-    if (!isfinite(input->speed_mps) ||
-        !isfinite(input->obstacle_distance_m) ||
-        !isfinite(input->available_deceleration_mps2))
-        return -1;
-
-    if (input->speed_mps < 0.0)
-        return -1;
-
-    if (input->obstacle_distance_m <= 0.0)
-        return -1;
-
-    if (input->available_deceleration_mps2 <= 0.0)
-        return -1;
-
-    return 0;
-}
-
-/* =========================================
-   BRAKING CALCULATION
-   ========================================= */
-
-static int calculate_braking(
-    const brake_input_t *input,
-    brake_output_t *output)
-{
-    if (output == NULL || validate_input(input) != 0)
-        return -1;
-
-    double speed = input->speed_mps;
-
-    double distance = input->obstacle_distance_m;
-
-    double deceleration =
-        input->available_deceleration_mps2;
-
-    /*
-     * Theoretical stopping distance:
-     *
-     * d = v² / 2a
-     */
-
-    output->stopping_distance_m =
-        (speed * speed) / (2.0 * deceleration);
-
-    /*
-     * Required deceleration to stop
-     * within the available distance:
-     *
-     * a = v² / 2d
-     */
-
-    output->required_deceleration_mps2 =
-        (speed * speed) / (2.0 * distance);
-
-    /*
-     * Can the vehicle theoretically stop
-     * before reaching the obstacle?
-     */
-
-    output->safe_to_stop =
-        (output->stopping_distance_m <= distance);
-
-    /*
-     * Emergency braking threshold.
-     *
-     * We include a 5-metre safety margin.
-     */
-
-    output->emergency_braking_required =
-        (output->stopping_distance_m +
-         BRAKE_SAFETY_MARGIN_M >= distance);
-
-    output->sequence_number =
-        input->sequence_number;
-
-    return 0;
-}
-
-/* =========================================
-   RESULT DISPLAY
-   ========================================= */
-
-static void display_result(
-    const brake_input_t *input,
-    const brake_output_t *output)
-{
-    printf("\n");
-    printf("========================================\n");
-    printf(" DeadlineShield - Braking Workload\n");
-    printf("========================================\n");
-
-    printf("\nINPUT STATE\n");
-
-    printf("Vehicle speed          : %.2f m/s\n",
-           input->speed_mps);
-
-    printf("Obstacle distance      : %.2f m\n",
-           input->obstacle_distance_m);
-
-    printf("Available deceleration : %.2f m/s2\n",
-           input->available_deceleration_mps2);
-
-    printf("Sequence number        : %llu\n",
-           (unsigned long long)input->sequence_number);
-
-    printf("\nBRAKING ANALYSIS\n");
-
-    printf("Stopping distance      : %.2f m\n",
-           output->stopping_distance_m);
-
-    printf("Required deceleration  : %.2f m/s2\n",
-           output->required_deceleration_mps2);
-
-    printf("Safety margin          : %.2f m\n",
-           BRAKE_SAFETY_MARGIN_M);
-
-    printf("\nDECISION\n");
-
-    printf("Emergency braking      : %s\n",
-           output->emergency_braking_required
-           ? "REQUIRED" : "NOT REQUIRED");
-
-    printf("Can stop before obstacle: %s\n",
-           output->safe_to_stop
-           ? "YES" : "NO");
-
-    printf("\n========================================\n");
-}
-
-/* =========================================
-   PERIODIC WORKLOAD CONFIGURATION
-   ========================================= */
+#include "ds_brake_model.h"
+#include "ds_sched.h"
+#include "ds_metrics.h"
 
 #define BRAKE_PERIOD_MS 100
-#define NS_PER_MS       1000000LL
+#define NS_PER_MS 1000000LL
 
 static volatile sig_atomic_t running = 1;
+static ds_brake_state_t brake_state = DS_BRAKE_RELEASE;
 
 static void handle_signal(int signal_number)
 {
@@ -212,295 +25,222 @@ static void handle_signal(int signal_number)
     running = 0;
 }
 
-/* Get elapsed time in milliseconds. */
-
-static double elapsed_ms(
-    struct timespec start,
-    struct timespec end)
+static double elapsed_ms(struct timespec start, struct timespec end)
 {
-    double seconds = (double)(end.tv_sec - start.tv_sec);
-
-    double nanoseconds =
-        (double)(end.tv_nsec - start.tv_nsec);
-
-    return seconds * 1000.0 + nanoseconds / 1000000.0;
+    return (double)(end.tv_sec - start.tv_sec) * 1000.0 +
+           (double)(end.tv_nsec - start.tv_nsec) / 1000000.0;
 }
 
-/* Add milliseconds to a timespec. */
-
-static struct timespec add_ms(
-    struct timespec time,
-    long milliseconds)
+static struct timespec add_ms(struct timespec value, long milliseconds)
 {
-    time.tv_nsec += milliseconds * NS_PER_MS;
-
-    while (time.tv_nsec >= 1000000000L) {
-        time.tv_nsec -= 1000000000L;
-        time.tv_sec++;
+    value.tv_nsec += milliseconds * NS_PER_MS;
+    while (value.tv_nsec >= 1000000000L) {
+        value.tv_nsec -= 1000000000L;
+        value.tv_sec++;
     }
-
-    return time;
+    return value;
 }
-
-/* Sleep until an absolute monotonic deadline. */
 
 static void sleep_until(struct timespec deadline)
 {
-    struct timespec now;
-    struct timespec remaining;
-
     while (running) {
-
-        clock_gettime(CLOCK_MONOTONIC, &now);
-
+        struct timespec now, remaining;
+        if (clock_gettime(CLOCK_MONOTONIC, &now) == -1)
+            return;
         if (now.tv_sec > deadline.tv_sec ||
-            (now.tv_sec == deadline.tv_sec &&
-             now.tv_nsec >= deadline.tv_nsec)) {
-            break;
-        }
-
+            (now.tv_sec == deadline.tv_sec && now.tv_nsec >= deadline.tv_nsec))
+            return;
         remaining.tv_sec = deadline.tv_sec - now.tv_sec;
         remaining.tv_nsec = deadline.tv_nsec - now.tv_nsec;
-
         if (remaining.tv_nsec < 0) {
             remaining.tv_nsec += 1000000000L;
             remaining.tv_sec--;
         }
-
-        if (nanosleep(&remaining, NULL) == -1) {
-            if (errno != EINTR) {
-                perror("[ BRAKE ] nanosleep failed");
-                running = 0;
-            }
+        if (nanosleep(&remaining, NULL) == -1 && errno != EINTR) {
+            perror("[BRAKE] nanosleep failed");
+            running = 0;
         }
     }
 }
-/* =========================================
-   MAIN - PERIODIC IPC CLIENT
-   ========================================= */
+
+static const char *brake_state_name(ds_brake_state_t state)
+{
+    switch (state) {
+    case DS_BRAKE_WARNING: return "WARNING";
+    case DS_BRAKE_CONTROLLED: return "CONTROLLED_BRAKING";
+    case DS_BRAKE_EMERGENCY: return "EMERGENCY_BRAKING";
+    default: return "RELEASE";
+    }
+}
 
 int main(void)
 {
     signal(SIGINT, handle_signal);
     signal(SIGTERM, handle_signal);
+    (void)ds_sched_configure_current("ds_brake", SCHED_FIFO, 40);
 
     printf("\n========================================\n");
-    printf(" DeadlineShield - Periodic Braking\n");
+    printf(" DeadlineShield - Integrated Braking\n");
     printf("========================================\n");
-
-    printf("[ BRAKE ] Period: %d ms\n", BRAKE_PERIOD_MS);
-
-
-    /* Connect to vehicle plant. */
+    printf("[BRAKE] Period: %d ms\n", BRAKE_PERIOD_MS);
 
     int coid = name_open(DS_CHANNEL_NAME, 0);
-
     if (coid == -1) {
-        perror("[ BRAKE ] name_open failed");
+        perror("[BRAKE] name_open failed");
+        return EXIT_FAILURE;
+    }
+    printf("[BRAKE] Connected to vehicle plant.\n");
+    (void)ds_metrics_start("ds_brake");
+
+    ds_vehicle_request_t request = { .type = DS_MSG_GET_VEHICLE_STATE };
+    unsigned long cycles = 0, deadline_misses = 0, failed_cycles = 0;
+    uint64_t command_sequence = 0;
+    double total_execution_ms = 0.0, max_execution_ms = 0.0;
+
+    struct timespec next_release;
+    if (clock_gettime(CLOCK_MONOTONIC, &next_release) == -1) {
+        perror("[BRAKE] clock_gettime failed");
+        name_close(coid);
+        ds_metrics_stop();
         return EXIT_FAILURE;
     }
 
-    printf("[ BRAKE ] Connected to vehicle plant.\n");
-    printf("[ BRAKE ] Periodic execution started.\n\n");
-
-
-    ds_vehicle_request_t request = {
-        .type = DS_MSG_GET_VEHICLE_STATE
-    };
-
-    ds_vehicle_response_t response;
-
-    unsigned long cycle_count = 0;
-    unsigned long deadline_misses = 0;
-    unsigned long failed_cycles = 0;
-
-    double total_execution_ms = 0.0;
-    double max_execution_ms = 0.0;
-
+    ds_vehicle_response_t state_response;
+    memset(&state_response, 0, sizeof(state_response));
 
     while (running) {
-
-        struct timespec cycle_start;
-        struct timespec cycle_end;
-
+        struct timespec cycle_start, cycle_end, cycle_cpu_start, cycle_cpu_end;
+        uint64_t release_ns = ds_metrics_timespec_ns(next_release);
         clock_gettime(CLOCK_MONOTONIC, &cycle_start);
+        clock_gettime(CLOCK_THREAD_CPUTIME_ID, &cycle_cpu_start);
+        double release_lateness_ms = elapsed_ms(next_release, cycle_start);
+        if (release_lateness_ms < 0.0) release_lateness_ms = 0.0;
 
-        memset(&response, 0, sizeof(response));
-
-
-        /* Request current vehicle state. */
-
-        int send_status = MsgSend(
-            coid,
-            &request,
-            sizeof(request),
-            &response,
-            sizeof(response)
-        );
-
-        if (send_status == -1) {
-
-            perror("[ BRAKE ] MsgSend failed");
-
+        memset(&state_response, 0, sizeof(state_response));
+        struct timespec state_ipc_start, state_ipc_end;
+        clock_gettime(CLOCK_MONOTONIC, &state_ipc_start);
+        int state_send_result = MsgSend(coid, &request, sizeof(request),
+                                        &state_response, sizeof(state_response));
+        clock_gettime(CLOCK_MONOTONIC, &state_ipc_end);
+        ds_metrics_record_ipc("plant_get_state",
+                              ds_metrics_timespec_ns(state_ipc_start),
+                              ds_metrics_timespec_ns(state_ipc_end),
+                              state_send_result != -1 &&
+                              state_response.status == DS_STATUS_OK);
+        if (state_send_result == -1 || state_response.status != DS_STATUS_OK) {
+            perror("[BRAKE] Vehicle-state request failed");
             failed_cycles++;
             break;
         }
 
-
-        /* Validate plant response. */
-
-        if (response.status != DS_STATUS_OK) {
-
-            fprintf(stderr,
-                    "[ BRAKE ] Invalid plant response.\n");
-
+        ds_brake_assessment_t assessment;
+        if (ds_assess_braking(&state_response.state, brake_state,
+                              &assessment) != 0) {
+            fprintf(stderr, "[BRAKE] Invalid vehicle state; no command sent.\n");
             failed_cycles++;
             break;
         }
+        brake_state = assessment.state;
+        int emergency_required = brake_state >= DS_BRAKE_CONTROLLED;
 
+        /* WARNING reports without applying brakes; controlled braking requests
+         * up to half the available deceleration; emergency requests full. */
+        ds_brake_command_t command;
+        memset(&command, 0, sizeof(command));
+        command.type = DS_MSG_APPLY_BRAKE_COMMAND;
+        command.brake_active = emergency_required;
+        command.requested_deceleration_mps2 = emergency_required
+            ? (brake_state == DS_BRAKE_EMERGENCY
+               ? state_response.state.braking_deceleration_mps2
+               : fmin(0.5 * state_response.state.braking_deceleration_mps2,
+                      assessment.required_deceleration_mps2)) : 0.0;
+        command.state_sequence_number = state_response.state.sequence_number;
+        command.command_sequence_number = ++command_sequence;
+        command.valid_for_ms = DS_BRAKE_COMMAND_VALIDITY_MS;
 
-        /* Convert received state into braking input. */
-
-        brake_input_t input = {
-            .speed_mps = response.state.speed_mps,
-
-            .obstacle_distance_m =
-                response.state.distance_to_obstacle_m,
-
-            .available_deceleration_mps2 =
-                response.state.braking_deceleration_mps2,
-
-            .sequence_number =
-                response.state.sequence_number
-        };
-
-
-        /* Execute braking calculation. */
-
-        brake_output_t output = {0};
-
-        if (calculate_braking(&input, &output) != 0) {
-
-            fprintf(stderr,
-                    "[ BRAKE ] Braking calculation failed.\n");
-
+        ds_command_response_t command_response;
+        memset(&command_response, 0, sizeof(command_response));
+        struct timespec command_ipc_start, command_ipc_end;
+        clock_gettime(CLOCK_MONOTONIC, &command_ipc_start);
+        int command_send_result = MsgSend(coid, &command, sizeof(command),
+                                          &command_response, sizeof(command_response));
+        clock_gettime(CLOCK_MONOTONIC, &command_ipc_end);
+        ds_metrics_record_ipc("plant_brake_command",
+                              ds_metrics_timespec_ns(command_ipc_start),
+                              ds_metrics_timespec_ns(command_ipc_end),
+                              command_send_result != -1 &&
+                              command_response.status == DS_STATUS_OK);
+        if (command_send_result == -1 ||
+            command_response.status != DS_STATUS_OK) {
+            perror("[BRAKE] Brake command rejected by plant");
             failed_cycles++;
             break;
         }
-
-
-        /* Measure execution time. */
 
         clock_gettime(CLOCK_MONOTONIC, &cycle_end);
-
-        double execution_ms =
-            elapsed_ms(cycle_start, cycle_end);
-
-        cycle_count++;
-
+        double execution_ms = elapsed_ms(cycle_start, cycle_end);
+        cycles++;
         total_execution_ms += execution_ms;
-
-        if (execution_ms > max_execution_ms) {
+        if (execution_ms > max_execution_ms)
             max_execution_ms = execution_ms;
-        }
-
-
-        /* Check deadline. */
-
-        int deadline_missed =
-            (execution_ms > BRAKE_PERIOD_MS);
-
-        if (deadline_missed) {
+        struct timespec cycle_deadline = add_ms(next_release, BRAKE_PERIOD_MS);
+        int missed = cycle_end.tv_sec > cycle_deadline.tv_sec ||
+            (cycle_end.tv_sec == cycle_deadline.tv_sec &&
+             cycle_end.tv_nsec > cycle_deadline.tv_nsec);
+        if (missed)
             deadline_misses++;
-        }
+        clock_gettime(CLOCK_THREAD_CPUTIME_ID, &cycle_cpu_end);
+        ds_metrics_record_task("brake_cycle", release_ns,
+                               ds_metrics_timespec_ns(cycle_start),
+                               ds_metrics_timespec_ns(cycle_end),
+                               ds_metrics_timespec_ns(cycle_deadline),
+                               ds_metrics_timespec_ns(cycle_cpu_start),
+                               ds_metrics_timespec_ns(cycle_cpu_end));
 
+        printf("[BRAKE] Cycle:%lu Seq:%llu Speed:%.2f m/s "
+               "Obstacle:%.2f m RequiredGap:%.2f m RequiredA:%.2f m/s2 "
+               "State:%s Command:%s Exec:%.3f ms ReleaseLate:%.3f ms %s\n",
+               cycles,
+               (unsigned long long)state_response.state.sequence_number,
+               state_response.state.speed_mps,
+               state_response.state.distance_to_obstacle_m,
+               assessment.required_gap_m,
+               assessment.required_deceleration_mps2,
+               brake_state_name(brake_state),
+               command.brake_active ? "BRAKE" : "RELEASE",
+               execution_ms,
+               release_lateness_ms,
+               missed ? "DEADLINE MISS" : "ON TIME");
 
-        /* Display cycle results. */
-
-        printf(
-            "[BRAKE] Cycle: %lu | Seq: %llu | "
-            "Speed: %.2f m/s | Stop: %.2f m | "
-            "Emergency: %s | Exec: %.3f ms | %s\n",
-
-            cycle_count,
-
-            (unsigned long long)input.sequence_number,
-
-            input.speed_mps,
-
-            output.stopping_distance_m,
-
-            output.emergency_braking_required
-                ? "YES" : "NO",
-
-            execution_ms,
-
-            deadline_missed
-                ? "DEADLINE MISS" : "ON TIME"
-        );
-
-
-        /* Print statistics every 10 cycles. */
-
-        if (cycle_count % 10 == 0) {
-
-            printf("\n--- BRAKING WORKLOAD STATISTICS ---\n");
-
-            printf("Cycles completed : %lu\n", cycle_count);
-
-            printf("Deadline misses  : %lu\n", deadline_misses);
-
-            printf("Failed cycles    : %lu\n", failed_cycles);
-
-            printf("Average execution: %.3f ms\n",
-                   total_execution_ms / cycle_count);
-
-            printf("Maximum execution: %.3f ms\n",
-                   max_execution_ms);
-
-            printf("-----------------------------------\n\n");
-        }
-
-
-        /*
-         * Maintain a 100 ms release period.
-         *
-         * If execution takes longer than the period,
-         * the next cycle starts immediately.
-         */
-
-        struct timespec next_release =
-            add_ms(cycle_start, BRAKE_PERIOD_MS);
-
+        next_release = add_ms(next_release, BRAKE_PERIOD_MS);
+        while (next_release.tv_sec < cycle_end.tv_sec ||
+               (next_release.tv_sec == cycle_end.tv_sec &&
+                next_release.tv_nsec <= cycle_end.tv_nsec))
+            next_release = add_ms(next_release, BRAKE_PERIOD_MS);
         sleep_until(next_release);
     }
 
-
-    /* Final statistics. */
-
-    printf("\n========================================\n");
-    printf(" BRAKING WORKLOAD TERMINATED\n");
-    printf("========================================\n");
-
-    printf("Total cycles      : %lu\n", cycle_count);
-
-    printf("Deadline misses   : %lu\n", deadline_misses);
-
-    printf("Failed cycles     : %lu\n", failed_cycles);
-
-    if (cycle_count > 0) {
-
-        printf("Average execution : %.3f ms\n",
-               total_execution_ms / cycle_count);
-
-        printf("Maximum execution : %.3f ms\n",
-               max_execution_ms);
+    /* Best-effort explicit release on normal shutdown. The plant's command
+       lease remains the fallback if this process exits unexpectedly. */
+    if (coid != -1) {
+        ds_brake_command_t release_command;
+        memset(&release_command, 0, sizeof(release_command));
+        release_command.type = DS_MSG_APPLY_BRAKE_COMMAND;
+        release_command.brake_active = 0;
+        release_command.state_sequence_number = state_response.state.sequence_number;
+        release_command.command_sequence_number = ++command_sequence;
+        release_command.valid_for_ms = DS_BRAKE_COMMAND_VALIDITY_MS;
+        ds_command_response_t release_response;
+        (void)MsgSend(coid, &release_command, sizeof(release_command),
+                      &release_response, sizeof(release_response));
+        name_close(coid);
     }
+    ds_metrics_stop();
 
-    printf("========================================\n");
-
-
-    name_close(coid);
-
-    return EXIT_SUCCESS;
+    printf("\n[BRAKE] Terminated. Cycles:%lu Misses:%lu Failed:%lu\n",
+           cycles, deadline_misses, failed_cycles);
+    if (cycles > 0)
+        printf("[BRAKE] Average execution:%.3f ms Maximum:%.3f ms\n",
+               total_execution_ms / (double)cycles, max_execution_ms);
+    return failed_cycles ? EXIT_FAILURE : EXIT_SUCCESS;
 }

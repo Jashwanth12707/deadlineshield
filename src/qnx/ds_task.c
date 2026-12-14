@@ -2,6 +2,12 @@
 #include <stdint.h>
 #include <time.h>
 #include <errno.h>
+#include <signal.h>
+#include "ds_sched.h"
+#include "ds_metrics.h"
+
+static volatile sig_atomic_t running = 1;
+static void stop_task(int sig) { (void)sig; running = 0; }
 
 #define PERIOD_MS 10
 #define DEADLINE_MS 5
@@ -37,6 +43,10 @@ static void simulate_work(void)
 
 int main(void)
 {
+    signal(SIGINT, stop_task);
+    signal(SIGTERM, stop_task);
+    (void)ds_sched_configure_current("ds_task", SCHED_RR, 8);
+
     /* Open CSV file */
     FILE *fp = fopen(CSV_FILE, "w");
 
@@ -57,12 +67,13 @@ int main(void)
     int64_t start_time = to_ns(initial);
     int64_t period_ns = PERIOD_MS * 1000000LL;
     int64_t deadline_ns = DEADLINE_MS * 1000000LL;
+    (void)ds_metrics_start("ds_task");
 
     printf("DeadlineShield: Periodic Task Started\n");
     printf("Period: %d ms | Deadline: %d ms\n\n",
            PERIOD_MS, DEADLINE_MS);
 
-    for (int i = 0; i < TOTAL_CYCLES; i++)
+    for (int i = 0; i < TOTAL_CYCLES && running; i++)
     {
 
         int64_t release_ns = start_time + (i * period_ns);
@@ -79,8 +90,10 @@ int main(void)
                 TIMER_ABSTIME,
                 &release_time,
                 NULL);
-        } while (rc == EINTR);
+        } while (rc == EINTR && running);
 
+        if (!running)
+            break;
         if (rc != 0)
         {
             fprintf(stderr, "clock_nanosleep failed: %d\n", rc);
@@ -91,6 +104,8 @@ int main(void)
         /* Capture actual start time */
         struct timespec actual_start;
         clock_gettime(CLOCK_MONOTONIC, &actual_start);
+        struct timespec cpu_start, cpu_finish;
+        clock_gettime(CLOCK_THREAD_CPUTIME_ID, &cpu_start);
 
         /* Simulate workload */
         simulate_work();
@@ -98,6 +113,7 @@ int main(void)
         /* Capture finish time */
         struct timespec finish;
         clock_gettime(CLOCK_MONOTONIC, &finish);
+        clock_gettime(CLOCK_THREAD_CPUTIME_ID, &cpu_finish);
 
         int64_t actual_start_ns = to_ns(actual_start);
         int64_t finish_ns = to_ns(finish);
@@ -106,6 +122,11 @@ int main(void)
         int64_t response_time = finish_ns - release_ns;
 
         int missed = response_time > deadline_ns;
+        ds_metrics_record_task("ds_task_cycle", (uint64_t)release_ns,
+                               (uint64_t)actual_start_ns, (uint64_t)finish_ns,
+                               (uint64_t)(release_ns + deadline_ns),
+                               ds_metrics_timespec_ns(cpu_start),
+                               ds_metrics_timespec_ns(cpu_finish));
 
         /* Convert timestamps to milliseconds relative to experiment start */
         double release_ms = (release_ns - start_time) / 1000000.0;
@@ -145,8 +166,10 @@ int main(void)
     if (fclose(fp) != 0)
     {
         perror("Failed to close CSV file");
+        ds_metrics_stop();
         return 1;
     }
+    ds_metrics_stop();
 
     printf("\nPeriodic Task Completed.\n");
     printf("CSV saved at: %s\n", CSV_FILE);

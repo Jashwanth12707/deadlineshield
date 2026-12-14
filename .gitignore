@@ -1,69 +1,36 @@
-# Prerequisites
-*.d
+# QNX compiled binaries (extensionless)
+src/qnx/ds_guard
+src/qnx/ds_infotainment
+src/qnx/ds_inject
+src/qnx/ds_launcher
+src/qnx/ds_plant
+src/qnx/ds_stability
+src/qnx/ds_task
+src/qnx/ds_telemetry
+```[cite: 1]
 
-# Object files
-*.o
-*.ko
-*.obj
-*.elf
+*(Tip: If your `Makefile` builds all binaries into a specific output folder in the future, ignoring that folder is even cleaner than listing each binary.)*
 
-# Linker output
-*.ilk
-*.map
-*.exp
+---
 
-# Precompiled Headers
-*.gch
-*.pch
+### Option 2: Ignore everything except `.c` (and `.h` / `Makefile`)
+If you truly want **only** `.c` files—or `.c`, `.h`, and `Makefile`—to be eligible in the repo, append this at the bottom of your `.gitignore`[cite: 1]:
 
-# Libraries
-*.lib
-*.a
-*.la
-*.lo
+```gitignore
+# Ignore everything else
+*
+!*/
 
-# Shared objects (inc. Windows DLLs)
-*.dll
-*.so
-*.so.*
-*.dylib
+# Re-include source and build files you want to keep
+!*.c
+!*.h
+!Makefile
+!.gitignore
+!.project
+```[cite: 1]
 
-# Executables
-*.exe
-*.out
-*.app
-*.i*86
-*.x86_64
-*.hex
+---
 
-# Debug files
-*.dSYM/
-*.su
-*.idb
-*.pdb
-
-# Kernel Module Compile Results
-*.mod*
-*.cmd
-.tmp_versions/
-modules.order
-Module.symvers
-Mkfile.old
-dkms.conf
-
-# debug information files
-*.dwo
-
-# QNX / Momentics build output and IDE files
-x86_64*/
-aarch64*/
-Debug/
-.metadata/
-.settings/
-
-# Python (host scripts)
-__pycache__/
-*.pyc
-
-
-.project
+### Two Quick Things to Check in Your Screenshot
+* **`ds_sched.h` is untracked (`U`):** Because it's a `.h` file, Option 1 won't ignore it, and Option 2's `!*.h` rule will keep it[cite: 1].
+* **Already-tracked files (`M`):** Files like `Makefile` and `.c` files show `M` (modified)[cite: 1], meaning Git already tracks them—`.gitignore` won't hide changes to already-tracked files unless untracked (`git rm --cached`).
