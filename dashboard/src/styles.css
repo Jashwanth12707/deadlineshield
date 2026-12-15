@@ -1,0 +1,89 @@
+:root{font:15px/1.45 "Segoe UI Variable Text","Segoe UI",sans-serif;color:#edf1f7;background:#111318;--line:#343a46;--soft:#b4becd;--blue:#91b8ff;font-variant-numeric:tabular-nums;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0}
+main{max-width:1720px;margin:auto;padding:0 clamp(12px,2vw,40px)}
+.topbar,.brand,.top-status,.section-head,h2,.controls,.chart-selects,.stats-row,dl div{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.topbar,h2,.section-head,dl div{justify-content:space-between}
+.topbar{padding:18px 0;border-bottom:1px solid var(--line)}
+.brand-mark{border:1px solid var(--blue);color:var(--blue);padding:7px 9px;font-weight:700}
+.brand-name{font-size:17px;font-weight:750;letter-spacing:2px}
+.brand-sub,.eyebrow,label,th,.top-status,small,time,.chart-caption,footer,output{font:12px/1.5 "Segoe UI Variable Text","Segoe UI",sans-serif;color:var(--soft)}
+.brand-sub,.eyebrow,label,th{font-weight:600}
+button,select,input{font:600 13px "Segoe UI";background:#253033;color:#ecf5f0;border:1px solid #516267;border-radius:4px;padding:8px 11px;height:36px;max-width:100%}
+button,select{cursor:pointer;transition:background .15s}
+button:hover:enabled,select:hover{background:#35464a}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.46;cursor:default}
+.start{background:var(--blue);color:#061d29}
+.start:hover:enabled{background:#bdd3ff}
+.controls{padding:18px 0;align-items:end;gap:8px}
+.controls input{width:80px}
+output{margin-left:auto;overflow-wrap:anywhere;max-width:240px;color:var(--blue)}
+label,small{display:block}
+label{margin-bottom:5px}
+.dashboard-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,.72fr) minmax(0,1.25fr);gap:12px}
+section:not(.controls){padding:18px;background:#1b1f27;border:1px solid var(--line);border-radius:6px}
+h2{font-size:17px;letter-spacing:-.3px;margin:0 0 16px}
+h2 small{letter-spacing:0;overflow-wrap:anywhere}
+.scenario-caption{border-left:2px solid var(--blue);padding-left:12px;margin-bottom:14px}
+.scenario-caption span{display:block;color:var(--soft);font-size:12px}
+.scenario-caption p{margin:4px 0 0}
+.scene{display:grid;grid-template-columns:minmax(0,2fr) minmax(124px,1fr);align-items:center;gap:14px;margin-bottom:12px}
+svg{max-width:100%}
+.scene svg{display:block;background:#1b2725;border-radius:4px;width:100%;height:auto}
+.vehicle-readings dl{margin:0}
+.vehicle-readings dl div{gap:2px;align-items:baseline}
+.vehicle-readings dd{font-weight:600}
+.scenario-trace{margin:10px 0 14px;padding:10px 0;border-top:1px solid var(--line)}
+.scenario-trace figcaption,.trace-range{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px}
+.scenario-trace span,.trace-empty{color:var(--soft);font-size:12px}
+.scenario-trace svg{display:block;width:100%;height:58px}
+.trace-grid{stroke:var(--line);fill:none}
+.trace-line{stroke:var(--blue);stroke-width:2;fill:none;vector-effect:non-scaling-stroke}
+.trace-trigger{stroke:var(--soft);stroke-dasharray:3 3;fill:none;vector-effect:non-scaling-stroke}
+.scene b{display:block;font-size:17px;margin-bottom:18px}
+.speed{font-size:clamp(32px,3.2vw,56px);font-weight:650;letter-spacing:-1px;color:var(--blue);line-height:1;margin-bottom:12px}
+.speed small{display:inline;letter-spacing:0}
+.super strong{display:block;font-size:24px;line-height:1.25;letter-spacing:-.3px}
+p,.empty{color:var(--soft);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+dl div{padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+dt{color:var(--soft)}dd{margin:0}
+.green,.state-live{color:#58e4ae}.amber,.state-stale{color:#ffc875}.red{color:#ff807a}
+.dot{display:inline-block;border-radius:50%;width:6px;height:6px;background:currentColor;margin-right:6px}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;font:12px Consolas,monospace;white-space:nowrap}
+th,td{text-align:right;padding:8px 4px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+tbody th{padding-top:14px;color:var(--blue)}
+.performance-panel{grid-column:span 2}
+.section-head h2{margin:4px 0}
+.stats-row{margin:16px 0;justify-content:space-between}
+.stat span{display:block;color:var(--soft);font-size:11px}
+.stat b{font:16px Consolas,monospace}
+.chart{height:190px}
+.timeline{max-height:290px;overflow:auto;margin-top:12px}
+.timeline-item{display:grid;grid-template-columns:10px auto max-content;gap:10px;align-items:baseline;border-top:1px solid var(--line);padding:12px 0}
+.timeline strong{text-transform:capitalize;font-size:13px}
+.timeline p{margin:3px 0 0;font-size:12px}
+footer{padding:14px 0}
+@media(max-width:1380px){.dashboard-grid{grid-template-columns:1.2fr 1fr}.work{grid-column:span 2}.performance-panel{grid-column:auto}.controls output{margin-left:0}}
+@media(max-width:810px){.dashboard-grid{grid-template-columns:100%}.work{grid-column:auto}.top-status{gap:8px}.chart-selects select{flex:1}.chart-selects{width:100%}.controls{align-items:end}}
+@media(max-width:520px){.scene{grid-template-columns:100%}}
+
+.road-scene{position:relative;height:340px;overflow:hidden;border:1px solid var(--line);border-radius:4px;background:#18202a}
+.run-summary{display:flex;gap:10px 20px;justify-content:space-between;flex-wrap:wrap;padding:12px 0 18px}
+.run-summary span,details{font-size:12px;color:var(--soft)}
+.comparison-panel{grid-column:1 / -1}
+.comparison-actions{display:flex;gap:16px;flex-wrap:wrap;align-items:end}
+.comparison-actions input{display:block;height:auto;max-width:100%}
+summary{cursor:pointer;padding:12px 0}
+.road-scene{height:250px}
+.road-scene canvas{display:block;width:100%;height:100%}
+.scene-status{position:absolute;top:12px;left:12px;padding:4px 8px;background:#111318;color:#edf1f7;font-size:12px;max-width:90%}
+.scene{grid-template-columns:100%}
+.vehicle-readings{display:grid;grid-template-columns:140px minmax(0,1fr);gap:0 18px;align-items:start}
+.vehicle-readings>label,.vehicle-readings>.speed{grid-column:1}
+.vehicle-readings>dl{grid-column:2;grid-row:1 / span 2}
+.vehicle-readings>.speed-reading{grid-column:1}
+.vehicle-readings:has(.speed-reading)>dl{grid-row:1}
+@media(max-width:520px){.vehicle-readings{grid-template-columns:100%}.vehicle-readings>dl{grid-column:1;grid-row:auto}.road-scene{height:280px}}

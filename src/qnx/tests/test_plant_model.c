@@ -98,6 +98,71 @@ int main(void)
     assert(strcmp(scenario_name(scenario), "MOVING_OBSTACLE") == 0);
     input = generate_input(SCENARIO_EMERGENCY_BRAKE, 2.0);
     assert(input.acceleration == -6.0);
-    puts("host plant model checks passed (8 physical sanity groups)");
+    s = make_state(20.0);
+    double peak_steering = 0.0;
+    for (int step = 390; step < 450; ++step) {
+        input = generate_input(SCENARIO_STEERING_DISTURBANCE, step * SIMULATION_DT);
+        assert(integrate_vehicle(&s, &input, SIMULATION_DT) == 0);
+        peak_steering = fmax(peak_steering, fabs(s.steering_angle));
+    }
+    assert(peak_steering > 0.04 && fabs(s.steering_angle) < 1e-9);
+    s = make_state(20.0);
+    const double held_speed = s.vx;
+    for (int step = 500; step < 850; ++step) {
+        input = generate_input(SCENARIO_SENSOR_FAILURE, step * SIMULATION_DT);
+        assert(integrate_vehicle(&s, &input, SIMULATION_DT) == 0);
+    }
+    assert(held_speed - s.vx > 3.5 && held_speed - s.vx < 4.5);
+    s = make_state(20.0);
+    for (int step = 0; step < 3000; ++step) {
+        input = generate_input(SCENARIO_LANE_CHANGE, step * SIMULATION_DT);
+        lane_change_driver(&input, &s, step * SIMULATION_DT, 3.5);
+        assert(integrate_vehicle(&s, &input, SIMULATION_DT) == 0);
+    }
+    assert(fabs(s.y - 3.5) < 0.15 && fabs(s.psi) < 0.01);
+    s = make_state(20.0);
+    double peak_lateral = 0.0;
+    for (int step = 0; step < 3000; ++step) {
+        const double t = (step + 1) * SIMULATION_DT;
+        input = generate_input(SCENARIO_POTHOLE, step * SIMULATION_DT);
+        if (t >= 4.03) lane_change_driver(&input, &s, t, 0.0);
+        assert(integrate_vehicle(&s, &input, SIMULATION_DT) == 0);
+        if (t >= 4.0 && t < 4.03) {
+            s.vy += 0.35;
+            s.yaw_rate += 0.08;
+        }
+        peak_lateral = fmax(peak_lateral, fabs(s.y));
+    }
+    assert(peak_lateral > 0.01 && peak_lateral < 1.75);
+    assert(fabs(s.y) < 0.15 && fabs(s.psi) < 0.01);
+    const scenario_t steering_scenarios[] = {
+        SCENARIO_LANE_CHANGE, SCENARIO_SLALOM, SCENARIO_BRAKE_AND_TURN,
+        SCENARIO_STEERING_DISTURBANCE, SCENARIO_TIRE_BLOWOUT,
+        SCENARIO_POTHOLE, SCENARIO_FRICTION_DROP, SCENARIO_OBSTACLE_AVOIDANCE
+    };
+    for (unsigned i = 0; i < sizeof(steering_scenarios)/sizeof(steering_scenarios[0]); ++i) {
+        s = make_state(20.0);
+        front_tire_health = rear_tire_health = 1.0;
+        road_friction = 0.65;
+        for (int step = 0; step < 6000; ++step) {
+            const double t = (step + 1) * SIMULATION_DT;
+            input = generate_input(steering_scenarios[i], step * SIMULATION_DT);
+            scenario_driver(steering_scenarios[i], &input, &s, t);
+            if (steering_scenarios[i] == SCENARIO_FRICTION_DROP && t >= 4.0)
+                road_friction = 0.30;
+            if (steering_scenarios[i] == SCENARIO_TIRE_BLOWOUT && t >= 3.0)
+                front_tire_health = 0.45;
+            assert(integrate_vehicle(&s, &input, SIMULATION_DT) == 0);
+            if (steering_scenarios[i] == SCENARIO_POTHOLE && t >= 4.0 && t < 4.03) {
+                s.vy += 0.35;
+                s.yaw_rate += 0.08;
+            }
+            if (!(fabs(s.y) < 8.0 && fabs(s.psi) < 0.5))
+                fprintf(stderr, "%s t=%f y=%f heading=%f speed=%f\n",
+                        scenario_name(steering_scenarios[i]), t, s.y, s.psi, s.vx);
+            assert(fabs(s.y) < 8.0 && fabs(s.psi) < 0.5);
+        }
+    }
+    puts("host plant model checks passed (physical checks and eight 60-second steering scenarios)");
     return 0;
 }

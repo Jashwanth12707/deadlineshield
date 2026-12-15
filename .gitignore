@@ -26,7 +26,39 @@ If you truly want **only** `.c` files—or `.c`, `.h`, and `Makefile`—to be el
 !*.h
 !Makefile
 !.gitignore
+!.gitattributes
 !.project
+
+# DeadlineShield integration deliverables (generated dashboard output remains ignored).
+!src/qnx/tests/test_launcher.sh
+!dashboard/
+!dashboard/src/
+!dashboard/.gitignore
+!dashboard/bridge.mjs
+!dashboard/control.mjs
+!dashboard/tests/*.mjs
+!dashboard/src/Control.tsx
+!DEMO.md
+!tools/deploy_qnx.py
+!tools/compare_qnx.py
+!tools/capture_bridge_trials.mjs
+/build/bridge-trials-*/
+/build/before-integration-*/
+/build/comparison-*/
+!dashboard/index.html
+!dashboard/package.json
+!dashboard/package-lock.json
+!dashboard/tsconfig.json
+!dashboard/vite.config.ts
+!dashboard/src/App.tsx
+!dashboard/src/VehiclePanel.tsx
+!dashboard/src/RoadScene.tsx
+!dashboard/src/Comparison.tsx
+!dashboard/public/models/car.glb
+!dashboard/public/models/LICENSE.md
+!dashboard/src/main.tsx
+!dashboard/src/styles.css
+!dashboard/src/types.ts
 ```[cite: 1]
 
 ---

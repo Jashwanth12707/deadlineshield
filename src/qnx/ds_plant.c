@@ -765,13 +765,7 @@ static vehicle_input_t generate_input(scenario_t scenario,
             break;
 
         case SCENARIO_LANE_CHANGE:
-            /* Steer left, hold, then steer back to centre. */
-            if (time_seconds >= 2.0 && time_seconds < 3.0)
-                input.steering_rate = 0.05;
-            else if (time_seconds >= 3.0 && time_seconds < 4.0)
-                input.steering_rate = 0.0;
-            else if (time_seconds >= 4.0 && time_seconds < 5.0)
-                input.steering_rate = -0.05;
+            /* State feedback below settles the driver into the next lane. */
             break;
 
         case SCENARIO_SLALOM:
@@ -801,11 +795,17 @@ static vehicle_input_t generate_input(scenario_t scenario,
             /* Environment changes the lead vehicle; ds_brake decides whether to brake. */
             break;
 
-        case SCENARIO_STEERING_DISTURBANCE:
-            /* Short steering actuator disturbance around t=4 s. */
-            if (time_seconds >= 4.0 && time_seconds < 4.15)
+        case SCENARIO_STEERING_DISTURBANCE: {
+            /* Apply a short steering offset and then remove that offset. */
+            const long tick = lround(time_seconds / SIMULATION_DT);
+            const long onset = lround(4.0 / SIMULATION_DT);
+            const long pulse = lround(0.15 / SIMULATION_DT);
+            if (tick >= onset && tick < onset + pulse)
                 input.steering_rate = 0.30;
+            else if (tick >= onset + pulse && tick < onset + 2 * pulse)
+                input.steering_rate = -0.30;
             break;
+        }
 
         case SCENARIO_TIRE_BLOWOUT:
             /* Tire-health change is applied in the simulation loop at t=3 s. */
@@ -817,8 +817,13 @@ static vehicle_input_t generate_input(scenario_t scenario,
             break;
 
         case SCENARIO_SENSOR_NOISE:
+            /* The perturbations are applied to the published sensors. */
+            break;
+
         case SCENARIO_SENSOR_FAILURE:
-            /* Vehicle remains on a straight path; effects apply to published sensors. */
+            /* A separate driver input makes the frozen reading observable. */
+            if (time_seconds >= 6.0 && time_seconds < 8.0)
+                input.acceleration = -2.0;
             break;
 
         case SCENARIO_FRICTION_DROP:
@@ -846,12 +851,75 @@ static vehicle_input_t generate_input(scenario_t scenario,
 
     return input;
 }
+
+/* Scenario driver follows a 3.5 m adjacent lane. This changes only the driver
+ * steering input. The tyre forces and integration remain in the plant model. */
+static void lane_change_driver(vehicle_input_t *input,
+                               const vehicle_state_t *state, double time_seconds,
+                               double target_y)
+{
+    if (time_seconds < 2.0) return;
+    const double target_heading = clamp((target_y - state->y) * 0.08, -0.16, 0.16);
+    const double target_steering = clamp(
+        1.2 * (target_heading - state->psi) - 0.25 * state->yaw_rate,
+        -0.10, 0.10);
+    input->steering_rate = clamp(
+        3.0 * (target_steering - state->steering_angle),
+        -MAX_STEERING_RATE, MAX_STEERING_RATE);
+}
+/* Local demonstration driver, separate from ds_stability and ds_guard.
+ * Steering targets bound each maneuver without altering measured pose. */
+static void scenario_driver(scenario_t scenario, vehicle_input_t *input,
+                            const vehicle_state_t *state, double time_seconds)
+{
+    double target_y;
+    switch (scenario) {
+    case SCENARIO_LANE_CHANGE:
+        if (time_seconds < 2.0) return;
+        target_y = 3.5;
+        break;
+    case SCENARIO_BRAKE_AND_TURN:
+        if (time_seconds < 2.0) return;
+        target_y = 1.0;
+        break;
+    case SCENARIO_SLALOM:
+        if (time_seconds < 2.0) return;
+        target_y = 1.25 * sin((time_seconds - 2.0) * 0.65);
+        break;
+    case SCENARIO_STEERING_DISTURBANCE:
+        if (time_seconds < 4.30) return;
+        target_y = 0.0;
+        break;
+    case SCENARIO_POTHOLE:
+        if (time_seconds < 4.03) return;
+        target_y = 0.0;
+        break;
+    case SCENARIO_TIRE_BLOWOUT:
+        if (time_seconds < 3.0) return;
+        target_y = 0.0;
+        break;
+    case SCENARIO_FRICTION_DROP:
+        if (time_seconds < 4.0) return;
+        target_y = 1.5;
+        break;
+    case SCENARIO_OBSTACLE_AVOIDANCE:
+        if (time_seconds < 2.0) return;
+        /* The stationary obstacle is at x=65 m. Clear it before returning. */
+        target_y = state->x < 75.0 ? 3.5 : 0.0;
+        break;
+    default:
+        return;
+    }
+    lane_change_driver(input, state, time_seconds, target_y);
+}
+
 #ifndef DS_HOST_MODEL_TEST
 static void *ipc_server(void *arg)
 {
     (void)arg;
 
     union {
+        struct _pulse pulse;
         ds_vehicle_request_t state_request;
         ds_brake_command_t brake_command;
     } incoming;
@@ -861,7 +929,7 @@ static void *ipc_server(void *arg)
 
     while (plant_running) {
         struct _msg_info info;
-        int rcvid = MsgReceive(plant_attachment->chid,
+        rcvid_t rcvid = MsgReceive(plant_attachment->chid,
                                &incoming,
                                sizeof(incoming),
                                &info);
@@ -874,8 +942,11 @@ static void *ipc_server(void *arg)
             perror("[PLANT] MsgReceive failed");
             break;
         }
-        if (rcvid == 0)
+        if (rcvid == 0) {
+            if (incoming.pulse.code == _PULSE_CODE_DISCONNECT)
+                ConnectDetach(incoming.pulse.scoid);
             continue;
+        }
 
         int message_type = 0;
         if (info.msglen >= (int)sizeof(int))
@@ -1275,6 +1346,7 @@ int main(int argc, char *argv[])
 
     uint64_t step = 0;
     double previous_published_speed = vehicle.vx;
+    double last_valid_sensor_speed = vehicle.vx;
 
     struct timespec next_release;
 
@@ -1350,6 +1422,7 @@ int main(int argc, char *argv[])
            ------------------------------------- */
 
         /* Scenario-specific environment and component faults. */
+        scenario_driver(selected_scenario, &input, &vehicle, simulation_time);
         if (selected_scenario == SCENARIO_FRICTION_DROP && simulation_time >= 4.0)
             road_friction = fmin(nominal_road_friction, 0.30);
         else if (selected_scenario != SCENARIO_FRICTION_DROP)
@@ -1540,7 +1613,9 @@ int main(int argc, char *argv[])
 
             /* SENSOR_FAILURE: freeze the published speed sensor after 5 s. */
             if (selected_scenario == SCENARIO_SENSOR_FAILURE && simulation_time >= 5.0)
-                shared_vehicle_state.speed_mps = 20.0;
+                shared_vehicle_state.speed_mps = last_valid_sensor_speed;
+            else
+                last_valid_sensor_speed = shared_vehicle_state.speed_mps;
 
             /* Measurement sequence */
 

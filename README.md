@@ -12,7 +12,9 @@ make clean
 make all
 ```
 
-All nine executables are written to `D:/projects/deadlineshield/build/x86_64-debug`.
+The nine simulation programs and optional `ds_control` service are written to
+`D:/projects/deadlineshield/build/automotive-x86_64-debug`.
+See [Demo setup](DEMO.md) for the complete deployment and A/B/C verification commands.
 The workspace exposes the same folder as `build/deadlineshield-x86_64-debug`;
 it does not maintain a second binary set. Run the integration tests on QNX:
 
@@ -53,8 +55,9 @@ Scenarios accepted by the actual plant are `NORMAL`, `LANE_CHANGE`, `SLALOM`,
 `STEERING_DISTURBANCE`, `TIRE_BLOWOUT`, `POTHOLE`, `SENSOR_NOISE`,
 `SENSOR_FAILURE`, `FRICTION_DROP`, and `OBSTACLE_AVOIDANCE`.
 
-At the console, use `status`, `start infotainment`, `stop infotainment`,
-`start inject`, `stop inject`, or `quit`. Ctrl-C and SIGTERM also shut down.
+At the console, use `status`, `start infotainment|inject [period_ms work_ms]`,
+`start task`, `tune infotainment|inject period_ms work_ms`,
+`stop infotainment|inject|task`, or `quit`. Ctrl-C and SIGTERM also shut down.
 The launcher sends SIGTERM to tracked children, waits up to three seconds per
 child, then SIGKILLs and reaps any remaining process. Closing stdin disables
 console controls while supervision continues. Startup failures use the same
@@ -64,15 +67,18 @@ and shutdown.
 Workload argument defaults and bounds match the source: `ds_infotainment
 [period_ms 2..10000] [work_ms <= period]` defaults to 20/8 ms; `ds_inject
 [period_ms 1..60000] [work_ms <= period]` defaults to 10/5 ms. The launcher
-passes no workload arguments. `ds_task` takes no arguments.
+passes those parameters to optional processes and accepts explicit values on
+its command line or local console. `ds_task` takes no arguments.
 
 ## Tests
 
 `make test` first checks real plant state IPC and brake-command acceptance,
 rejection, stale sequence handling, explicit release, expiry, and plant SIGTERM
-shutdown. It then checks launcher option rejection, startup order and IPC readiness, optional workload
-start/stop, intentional shutdown order and clean status, unexpected plant
-termination detection, and partial-startup cleanup. These integration
+shutdown. It then checks launcher option rejection, startup order and IPC
+readiness, optional workload start/stop/tuning, normal/stress/fault selection,
+monitor/protected configuration, bounded-duration shutdown, intentional
+shutdown order and clean status, unexpected plant termination detection, and
+partial-startup cleanup. These integration
 tests must run on QNX because they use the real plant IPC; they also write the
 processes' normal `/tmp` outputs. Build `test_plant_ipc` with `make test`, upload
 that test executable and `src/qnx/tests/test_launcher.sh` alongside the nine
@@ -258,13 +264,169 @@ permissions, metrics output, and graceful shutdown still require the QNX VM run.
 
 ## Momentics launcher setup
 
-Use the `DeadlineShield_QNX` project and the `x86_64-debug` build. The saved
-`ds_launcher` QNX Application Run Configuration must select target `qnx8_vm`,
-application `build/m1-x86_64-debug/ds_launcher`, upload directory
+Use the `DeadlineShield_QNX` project and the `x86_64-debug` build. Create or
+update a `ds_launcher` QNX Application Run Configuration with target `qnx8_vm`,
+application `build/deadlineshield-x86_64-debug/ds_launcher`, upload directory
 `/tmp/deadlineshield`, and working directory `/tmp/deadlineshield`. In its
 Upload tab, enable “Upload shared libraries or other files” and add the eight
-other executables from `build/m1-x86_64-debug` with
-matching `/tmp/deadlineshield/<name>` remote paths. Leave the launcher itself
-as the uploaded executable, turn off stripping when debugging, and do not
-remove uploaded components after the session because child processes need the
-files for their full lifetime.
+other executables from `build/deadlineshield-x86_64-debug` with matching
+`/tmp/deadlineshield/<name>` remote paths. Leave the launcher itself as the
+uploaded executable, turn off stripping when debugging, and do not remove
+uploaded components after the session because child processes need the files
+for their full lifetime.
+
+## Supervisor, experiments, and Windows dashboard
+
+`ds_guard` remains the local supervisor. The existing plant IPC is unchanged.
+Each process records measurements into its bounded metrics queue; a low-priority
+reporter sends those records to the guard over a separate local QNX named
+channel. Queue contention or overflow drops a record instead of blocking the
+application loop. The guard drains metrics on its periodic loop, evaluates the
+policy there, and sends pause/resume work to a separate action thread.
+
+The policy watches critical workload deadline misses and release-to-start delay
+over a rolling window. Defaults are three misses or three release delays of at
+least 5 ms within 20 samples. A single timing spike is reported as `watch`, not
+as a contention finding. Repeated release delay is classified as scheduling
+degradation; repeated deadline misses without repeated release delay are
+classified as execution degradation; both is mixed. High contention requires
+repeated degradation plus scheduling pressure or an active non-critical
+workload whose measured calling-thread CPU estimate exceeds the configured
+threshold. The action thread uses `SIGSTOP` on optional workloads in this
+order: `ds_inject`, `ds_infotainment`, then `ds_task`. After five seconds of
+healthy critical samples, it resumes one paused workload every two seconds.
+These are prototype application policies, not hard real-time guarantees or OS
+resource quotas.
+
+CPU is estimated from application-thread CPU time over a recent release window;
+throughput is completed timing samples per second. This build does not measure
+OS-wide CPU utilization or per-process memory; memory is exported as `null`.
+Detection latency is measured from the first triggering sample in the rolling
+window. Intervention latency is measured to successful local signal
+acceptance. These measured application values are not scheduler guarantees.
+
+### QNX configuration and experiments
+
+Build the QNX executables with the repository Makefile. The default output is
+`D:/projects/deadlineshield/build/automotive-x86_64-debug`; the Momentics project exposes
+that folder as `build/deadlineshield-x86_64-debug`.
+
+```powershell
+$env:QNX_HOST = 'C:\Users\jashw\qnx800\host\win64\x86_64'
+$env:QNX_TARGET = 'C:\Users\jashw\qnx800\target\qnx'
+$env:Path = "$env:QNX_HOST\usr\bin;$env:Path"
+New-Item -ItemType Directory -Force -Path 'D:\projects\deadlineshield\build\automotive-x86_64-debug' | Out-Null
+& "$env:QNX_HOST\usr\bin\make.exe" -C D:/projects/deadlineshield/src/qnx `
+  all PLATFORM=x86_64 BUILD_PROFILE=debug
+```
+
+In the Momentics `ds_launcher` QNX Application Run Configuration, select
+`qnx8_vm`, choose `build/deadlineshield-x86_64-debug/ds_launcher`, upload to
+`/tmp/deadlineshield`, set that as the target working directory, and pass
+`--bin-dir /tmp/deadlineshield`. Add the other eight executables in the Upload
+tab with matching `/tmp/deadlineshield/<name>` remote paths; choosing the
+launcher alone does not upload its child executables. Keep individual executable
+Run Configurations for debugging.
+
+The launcher supports supervisor mode/enable settings, miss/window/delay/CPU
+thresholds, optional workload periods and work durations, run tags, and a
+graceful experiment duration. For repeatable A/B/C runs, use the same scenario,
+friction, duration, and workload parameters:
+
+```sh
+# A — normal baseline
+./ds_launcher --bin-dir /tmp/deadlineshield --mode normal \
+  --scenario MOVING_OBSTACLE --friction 0.65 \
+  --supervisor-mode monitor --auto-supervision off \
+  --duration-s 60 --experiment-id A-NORMAL
+
+# B — same contention, monitoring only
+./ds_launcher --bin-dir /tmp/deadlineshield --mode fault \
+  --scenario MOVING_OBSTACLE --friction 0.65 \
+  --supervisor-mode monitor --auto-supervision off \
+  --infotainment-period-ms 20 --infotainment-work-ms 8 \
+  --inject-period-ms 20 --inject-work-ms 10 \
+  --duration-s 60 --experiment-id B-CONTENTION
+
+# C — same contention with local intervention enabled
+./ds_launcher --bin-dir /tmp/deadlineshield --mode fault \
+  --scenario MOVING_OBSTACLE --friction 0.65 \
+  --supervisor-mode intervention --auto-supervision on \
+  --infotainment-period-ms 20 --infotainment-work-ms 8 \
+  --inject-period-ms 20 --inject-work-ms 10 \
+  --duration-s 60 --experiment-id C-PROTECTED
+```
+
+`normal` starts the core processes. `stress` adds `ds_task` and infotainment;
+`fault` adds infotainment and `ds_inject`. The launcher console accepts `status`,
+`start infotainment|inject [period_ms work_ms]`, `start task`,
+`tune infotainment|inject period_ms work_ms`, `stop infotainment|inject|task`,
+and `quit`. `tune` gracefully restarts the selected optional process. The
+supervisor logs detection, policy choice, action result, and recovery on the
+QNX console. Preserve those logs, `/tmp/deadlineshield_metrics_<pid>.csv`,
+`/tmp/deadlineshield_guard.csv`, and `/tmp/deadlineshield_vehicle.csv` for each
+run. A successful cross-build does not verify VM intervention or performance;
+run these experiments on the QNX VM and compare the actual records.
+
+### Windows dashboard
+
+The dashboard is a separate React/TypeScript/Vite project. It receives actual
+vehicle and workload packets only. The Node bridge listens for UDP telemetry on
+port 5005, exposes read-only HTTP/SSE on `127.0.0.1:5174`, keeps 5,000 packets,
+and counts sequence gaps and out-of-order packets. Vite serves the UI at
+`127.0.0.1:5173` and proxies `/api` to that bridge. There is no command endpoint
+in this build.
+
+From `D:/projects/deadlineshield/dashboard`, install and build:
+
+```powershell
+npm install
+npm run build
+```
+
+Then start the bridge in one Windows terminal:
+
+```powershell
+cd D:\projects\deadlineshield\dashboard
+npm run bridge
+```
+
+Start the frontend in a second Windows terminal:
+
+```powershell
+cd D:\projects\deadlineshield\dashboard
+npm run dev
+```
+
+Open `http://127.0.0.1:5173`. On QNX, set the Windows host IP on the VM network
+(find it with `ipconfig`, not the QNX VM's own IP), then launch:
+
+```sh
+export DS_DASHBOARD_HOST=<windows-host-ip-on-vm-network>
+export DS_TELEMETRY_PORT=5005
+cd /tmp/deadlineshield
+./ds_launcher --bin-dir /tmp/deadlineshield --mode normal \
+  --scenario MOVING_OBSTACLE --duration-s 60 --experiment-id A-NORMAL
+```
+
+Allow inbound UDP port 5005 on the Windows VM-network interface. The HTTP
+server remains bound to loopback. QNX UDP senders are non-blocking and
+dashboard loss does not stop local telemetry collection or supervision.
+Packets carry schema version, run ID, sequence, QNX monotonic time, source drop
+counters and stale-data limits. Vehicle telemetry contains the state returned
+by existing plant IPC. System telemetry contains each process PID, criticality,
+scheduler policy/priority, CPU estimate, throughput, timing, deadline misses,
+and drop counters; supervisor data includes status, cause, reason, and measured
+detection/intervention/recovery latency. The bridge adds Windows receive time,
+sender address, and UDP sequence-gap counters. The UI shows the vehicle and
+brake state, workload table, timing distributions, supervisor timeline, and
+CSV export. The dashboard defaults to receive-only. The opt-in ds_control service
+uses a separate authenticated channel and the existing launcher. See [Demo setup](DEMO.md).
+
+### Validation boundary
+
+Run `make test` on the QNX VM for IPC and launcher integration coverage. Run
+`make host-test HOST_CC=gcc` on the Windows development host for portable model
+checks. The React build is verified separately with `npm run build`. Target
+scheduling permissions, VM-to-Windows UDP reachability, and the three actual
+experiments still require runtime testing on the QNX VM.

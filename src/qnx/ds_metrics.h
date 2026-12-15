@@ -5,12 +5,20 @@
 #include <pthread.h>
 #include <sched.h>
 #include <signal.h>
+#include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
 #include "ds_sched.h"
+#include "ds_supervisor.h"
+#if defined(__QNXNTO__)
+#include <sys/dispatch.h>
+#include <sys/select.h>
+#include <stdlib.h>
+#include <sys/neutrino.h>
+#endif
 
 #define DS_METRICS_CAPACITY 256U
 #define DS_METRICS_BATCH 16U
@@ -34,6 +42,9 @@ typedef struct {
     unsigned long dropped_total;
     int status;
     int deadline_miss;
+    int32_t pid;
+    int32_t sched_policy;
+    int32_t sched_priority;
 } ds_metric_record_t;
 
 typedef struct {
@@ -44,6 +55,7 @@ typedef struct {
     unsigned count;
     volatile int running;
     volatile unsigned long dropped;
+    volatile unsigned long supervisor_dropped;
     volatile uint64_t next_sequence;
     int started;
     char source[DS_METRICS_LABEL_SIZE];
@@ -82,6 +94,118 @@ static inline void ds_metrics_copy_text(char *dst, size_t dst_size,
     dst[i] = '\0';
 }
 
+static inline void ds_metrics_capture_thread(ds_metric_record_t *record)
+{
+    struct sched_param param;
+    int policy = -1;
+    memset(&param, 0, sizeof(param));
+    record->pid = (int32_t)getpid();
+    if (pthread_getschedparam(pthread_self(), &policy, &param) == 0) {
+        record->sched_policy = policy;
+        record->sched_priority = param.sched_priority;
+    }
+}
+
+#if defined(__QNXNTO__)
+/* Write each record as a single operation on the launcher's shared stderr. */
+static inline void ds_metric_log(const char *format, ...)
+{
+    char line[256];
+    va_list args;
+    va_start(args, format);
+    int length = vsnprintf(line, sizeof(line), format, args);
+    va_end(args);
+    if (length > 0 && (size_t)length < sizeof(line)) {
+        ssize_t result;
+        do {
+            result = write(STDERR_FILENO, line, (size_t)length);
+        } while (result == -1 && errno == EINTR);
+    }
+}
+
+static inline int ds_metrics_publish_supervisor(int *coid,
+                                                const char *source,
+                                                const ds_metric_record_t *r)
+{
+    ds_supervisor_metric_t message;
+    ds_supervisor_reply_t reply;
+    static unsigned long send_successes;
+    static unsigned long send_failures;
+    static unsigned long bad_connections;
+    if (*coid < 0) {
+        *coid = name_open(DS_SUPERVISOR_CHANNEL, 0);
+        if (*coid < 0) {
+            int saved_errno = errno;
+            ++send_failures;
+            if (send_failures == 1 || send_failures % 100 == 0)
+                fprintf(stderr, "[METRICS][SEND_FAIL] source=%s seq=%llu stage=name_open channel=%s errno=%d (%s) failures=%lu\n",
+                        source, (unsigned long long)r->sequence,
+                        DS_SUPERVISOR_CHANNEL, saved_errno, strerror(saved_errno),
+                        send_failures);
+            errno = saved_errno;
+            return -1;
+        }
+    }
+    memset(&message, 0, sizeof(message));
+    memset(&reply, 0, sizeof(reply));
+    message.type = DS_SUP_MSG_METRIC;
+    message.size = (uint32_t)sizeof(message);
+    message.pid = r->pid;
+    message.policy = r->sched_policy;
+    message.priority = r->sched_priority;
+    message.status = r->status;
+    message.sequence = r->sequence;
+    message.release_ns = r->release_ns;
+    message.start_ns = r->start_ns;
+    message.finish_ns = r->finish_ns;
+    message.deadline_ns = r->deadline_ns;
+    message.wall_exec_ns = r->wall_exec_ns;
+    message.release_delay_ns = r->release_delay_ns;
+    message.thread_cpu_ns = r->thread_cpu_ns;
+    message.ipc_latency_ns = r->ipc_latency_ns;
+    message.source_dropped = r->dropped_total;
+    message.reporter_dropped = __sync_add_and_fetch(
+        &ds_metrics_context.supervisor_dropped, 0UL);
+    message.deadline_miss = r->deadline_miss;
+    ds_metrics_copy_text(message.kind, sizeof(message.kind), r->kind);
+    ds_metrics_copy_text(message.source, sizeof(message.source), source);
+    ds_metrics_copy_text(message.label, sizeof(message.label), r->label);
+    uint64_t timeout = 200000000ULL;
+    int timer_rc = TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY,
+                                NULL, &timeout, NULL);
+    if (timer_rc == -1 ||
+        MsgSend(*coid, &message, sizeof(message), &reply, sizeof(reply)) == -1) {
+        int saved_errno = errno;
+        name_close(*coid);
+        *coid = -1;
+        ++send_failures;
+        if ((saved_errno == EBADF && ++bad_connections == 1) ||
+            send_failures == 1 || send_failures % 100 == 0)
+            fprintf(stderr, "[METRICS][SEND_FAIL] source=%s seq=%llu kind=%s stage=%s errno=%d (%s) failures=%lu\n",
+                    source, (unsigned long long)r->sequence, r->kind,
+                    timer_rc == -1 ? "TimerTimeout" : "MsgSend",
+                    saved_errno, strerror(saved_errno), send_failures);
+        errno = saved_errno;
+        return -1;
+    }
+    reply.message[sizeof(reply.message)-1] = 0;
+    if (reply.status != 0 || reply.sequence != message.sequence) {
+        int status = reply.status;
+        ++send_failures;
+        if (send_failures == 1 || send_failures % 100 == 0)
+            fprintf(stderr, "[METRICS][SEND_REJECTED] source=%s seq=%llu kind=%s reply_status=%d reply_message=%s failures=%lu\n",
+                    source, (unsigned long long)r->sequence, r->kind,
+                    status, reply.message, send_failures);
+        return -1;
+    }
+    ++send_successes;
+    if (send_successes == 1 || send_successes == 10)
+        ds_metric_log("[METRICS][SEND_OK] source=%s seq=%llu kind=%s total=%lu pid=%ld\n",
+                source, (unsigned long long)r->sequence, r->kind, send_successes, (long)r->pid);
+    return 0;
+}
+#endif
+
 static inline int ds_metrics_has_records(void)
 {
     int has_records;
@@ -95,6 +219,12 @@ static inline int ds_metrics_has_records(void)
 static inline void *ds_metrics_reporter(void *unused)
 {
     FILE *fp;
+#if defined(__QNXNTO__)
+    int supervisor_coid = -1;
+    int request = -1, done = -1, publishing = 1;
+    const char *fds = getenv("DS_REPORTER_DRAIN");
+    if (fds && sscanf(fds,"%d,%d",&request,&done)!=2) request = done = -1;
+#endif
     (void)unused;
 
     (void)ds_sched_configure_current("ds_metrics_reporter", SCHED_RR, 5);
@@ -122,9 +252,29 @@ static inline void *ds_metrics_reporter(void *unused)
             pthread_mutex_unlock(&ds_metrics_context.lock);
         }
 
-        if (fp != NULL) {
-            for (i = 0; i < batch_count; ++i) {
-                const ds_metric_record_t *r = &batch[i];
+#if defined(__QNXNTO__)
+        /* Only the reporter touches the coid. Acknowledge after closing it,
+         * keep logging CSV until the normal application shutdown. */
+        if (request >= 0 && request < FD_SETSIZE) {
+            fd_set readers;
+            struct timeval poll = {0,0};
+            FD_ZERO(&readers);
+            FD_SET(request,&readers);
+            if (select(request+1,&readers,NULL,NULL,&poll)>0) {
+                publishing = 0;
+                if (supervisor_coid >= 0) name_close(supervisor_coid);
+                supervisor_coid = -1;
+                close(request);
+                ds_metric_log("[METRICS][DRAINED] source=%s pid=%ld\n",
+                        ds_metrics_context.source,(long)getpid());
+                close(done);
+                request = done = -1;
+            }
+        }
+#endif
+        for (i = 0; i < batch_count; ++i) {
+            const ds_metric_record_t *r = &batch[i];
+            if (fp != NULL)
                 fprintf(fp, "%s,%s,%ld,%llu,%s,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%d,%d,%lu\n",
                         r->kind, ds_metrics_context.source, (long)getpid(),
                         (unsigned long long)r->sequence, r->label,
@@ -137,10 +287,14 @@ static inline void *ds_metrics_reporter(void *unused)
                         (unsigned long long)r->thread_cpu_ns,
                         (unsigned long long)r->ipc_latency_ns,
                         r->status, r->deadline_miss, r->dropped_total);
-            }
-            if (batch_count != 0)
-                fflush(fp);
+#if defined(__QNXNTO__)
+            if (publishing && ds_metrics_publish_supervisor(&supervisor_coid,
+                    ds_metrics_context.source, r) != 0)
+                (void)__sync_fetch_and_add(&ds_metrics_context.supervisor_dropped, 1UL);
+#endif
         }
+        if (fp != NULL && batch_count != 0)
+            fflush(fp);
 
         if (!running && batch_count == 0 && !ds_metrics_has_records())
             break;
@@ -150,6 +304,11 @@ static inline void *ds_metrics_reporter(void *unused)
         }
     }
 
+#if defined(__QNXNTO__)
+    if (supervisor_coid >= 0) name_close(supervisor_coid);
+    if (request >= 0) close(request);
+    if (done >= 0) close(done);
+#endif
     if (fp != NULL) {
         unsigned long dropped = __sync_add_and_fetch(&ds_metrics_context.dropped, 0);
         if (dropped != 0)
@@ -181,6 +340,7 @@ static inline int ds_metrics_start(const char *source)
     ds_metrics_context.head = 0;
     ds_metrics_context.count = 0;
     ds_metrics_context.dropped = 0;
+    ds_metrics_context.supervisor_dropped = 0;
     ds_metrics_context.next_sequence = 0;
     ds_metrics_context.running = 1;
 
@@ -275,6 +435,7 @@ static inline void ds_metrics_record_task(const char *label,
     record.thread_cpu_ns = cpu_finish_ns >= cpu_start_ns
         ? cpu_finish_ns - cpu_start_ns : 0;
     record.deadline_miss = finish_ns > deadline_ns;
+    ds_metrics_capture_thread(&record);
     ds_metrics_enqueue(&record);
 }
 
@@ -291,6 +452,7 @@ static inline void ds_metrics_record_ipc(const char *label,
     record.finish_ns = finish_ns;
     record.ipc_latency_ns = finish_ns >= start_ns ? finish_ns - start_ns : 0;
     record.status = status;
+    ds_metrics_capture_thread(&record);
     ds_metrics_enqueue(&record);
 }
 
