@@ -1,0 +1,71 @@
+[
+  {
+    "command": {
+      "action": "status"
+    },
+    "http": 200,
+    "ack": {
+      "id": "8f822a4ca57ef442",
+      "result": "ok",
+      "state": "completed",
+      "run": "B-92b59326ceb0703f"
+    }
+  },
+  {
+    "command": {
+      "action": "start",
+      "mode": "A",
+      "scenario": "MOVING_OBSTACLE",
+      "duration": 30
+    },
+    "http": 200,
+    "ack": {
+      "id": "dabad4ec2b078fd6",
+      "result": "ok",
+      "state": "running",
+      "run": "A-dabad4ec2b078fd6"
+    }
+  },
+  {
+    "command": {
+      "action": "enable",
+      "workload": "inject"
+    },
+    "http": 200,
+    "ack": {
+      "id": "b6d48ac694f0e257",
+      "result": "ok",
+      "state": "running",
+      "run": "A-dabad4ec2b078fd6"
+    }
+  },
+  {
+    "command": {
+      "action": "disable",
+      "workload": "inject"
+    },
+    "http": 200,
+    "ack": {
+      "id": "fcc1a15774bdc11e",
+      "result": "ok",
+      "state": "running",
+      "run": "A-dabad4ec2b078fd6"
+    }
+  },
+  {
+    "command": "invalid action",
+    "http": 400
+  },
+  {
+    "command": {
+      "action": "stop"
+    },
+    "http": 200,
+    "ack": {
+      "id": "a69d10424554367e",
+      "result": "ok",
+      "state": "completed",
+      "run": "A-dabad4ec2b078fd6"
+    }
+  }
+]

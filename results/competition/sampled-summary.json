@@ -1,0 +1,572 @@
+[
+  {
+    "mode": "A",
+    "run": "A-0557b827ae81e8e6",
+    "workload": "ds_plant",
+    "received_samples": 581,
+    "sampled_p95_delay_ms": 3.808457,
+    "largest_received_miss_window": 2,
+    "source_dropped": 0,
+    "reporter_dropped": 3
+  },
+  {
+    "mode": "A",
+    "run": "A-0557b827ae81e8e6",
+    "workload": "ds_brake",
+    "received_samples": 520,
+    "sampled_p95_delay_ms": 3.719497,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "A",
+    "run": "A-0557b827ae81e8e6",
+    "workload": "ds_stability",
+    "received_samples": 477,
+    "sampled_p95_delay_ms": 3.603894,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "A",
+    "run": "A-0557b827ae81e8e6",
+    "workload": "ds_guard",
+    "received_samples": 574,
+    "sampled_p95_delay_ms": 3.639227,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "A",
+    "run": "A-0557b827ae81e8e6",
+    "workload": "ds_telemetry",
+    "received_samples": 581,
+    "sampled_p95_delay_ms": 4.19075,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "B",
+    "run": "B-a0619ed5092e1a0e",
+    "workload": "ds_plant",
+    "received_samples": 558,
+    "sampled_p95_delay_ms": 8.791158,
+    "largest_received_miss_window": 11,
+    "source_dropped": 0,
+    "reporter_dropped": 1
+  },
+  {
+    "mode": "B",
+    "run": "B-a0619ed5092e1a0e",
+    "workload": "ds_brake",
+    "received_samples": 555,
+    "sampled_p95_delay_ms": 6.265162,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "B",
+    "run": "B-a0619ed5092e1a0e",
+    "workload": "ds_stability",
+    "received_samples": 542,
+    "sampled_p95_delay_ms": 2.948684,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "B",
+    "run": "B-a0619ed5092e1a0e",
+    "workload": "ds_guard",
+    "received_samples": 557,
+    "sampled_p95_delay_ms": 6.510731,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "B",
+    "run": "B-a0619ed5092e1a0e",
+    "workload": "ds_telemetry",
+    "received_samples": 558,
+    "sampled_p95_delay_ms": 7.573803,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "B",
+    "run": "B-a0619ed5092e1a0e",
+    "workload": "ds_inject",
+    "received_samples": 558,
+    "sampled_p95_delay_ms": 4.210395,
+    "largest_received_miss_window": 7,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "B",
+    "run": "B-a0619ed5092e1a0e",
+    "workload": "ds_infotainment",
+    "received_samples": 558,
+    "sampled_p95_delay_ms": 3.18301,
+    "largest_received_miss_window": 7,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "C",
+    "run": "C-17501843ab2754f3",
+    "workload": "ds_plant",
+    "received_samples": 583,
+    "sampled_p95_delay_ms": 4.05262,
+    "largest_received_miss_window": 3,
+    "source_dropped": 0,
+    "reporter_dropped": 1
+  },
+  {
+    "mode": "C",
+    "run": "C-17501843ab2754f3",
+    "workload": "ds_brake",
+    "received_samples": 508,
+    "sampled_p95_delay_ms": 3.967434,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "C",
+    "run": "C-17501843ab2754f3",
+    "workload": "ds_stability",
+    "received_samples": 582,
+    "sampled_p95_delay_ms": 3.636592,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "C",
+    "run": "C-17501843ab2754f3",
+    "workload": "ds_guard",
+    "received_samples": 578,
+    "sampled_p95_delay_ms": 2.244622,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "C",
+    "run": "C-17501843ab2754f3",
+    "workload": "ds_telemetry",
+    "received_samples": 583,
+    "sampled_p95_delay_ms": 4.195877,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "C",
+    "run": "C-17501843ab2754f3",
+    "workload": "ds_inject",
+    "received_samples": 2,
+    "sampled_p95_delay_ms": 5.751331,
+    "largest_received_miss_window": 3,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "C",
+    "run": "C-17501843ab2754f3",
+    "workload": "ds_infotainment",
+    "received_samples": 3,
+    "sampled_p95_delay_ms": 2.615398,
+    "largest_received_miss_window": 2,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "B",
+    "run": "B-3e0d2b2775d4ec16",
+    "workload": "ds_plant",
+    "received_samples": 558,
+    "sampled_p95_delay_ms": 7.729539,
+    "largest_received_miss_window": 10,
+    "source_dropped": 0,
+    "reporter_dropped": 1
+  },
+  {
+    "mode": "B",
+    "run": "B-3e0d2b2775d4ec16",
+    "workload": "ds_brake",
+    "received_samples": 434,
+    "sampled_p95_delay_ms": 5.319735,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "B",
+    "run": "B-3e0d2b2775d4ec16",
+    "workload": "ds_stability",
+    "received_samples": 558,
+    "sampled_p95_delay_ms": 3.648258,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "B",
+    "run": "B-3e0d2b2775d4ec16",
+    "workload": "ds_guard",
+    "received_samples": 555,
+    "sampled_p95_delay_ms": 7.265027,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "B",
+    "run": "B-3e0d2b2775d4ec16",
+    "workload": "ds_telemetry",
+    "received_samples": 558,
+    "sampled_p95_delay_ms": 8.387043,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "B",
+    "run": "B-3e0d2b2775d4ec16",
+    "workload": "ds_inject",
+    "received_samples": 558,
+    "sampled_p95_delay_ms": 4.589874,
+    "largest_received_miss_window": 13,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "B",
+    "run": "B-3e0d2b2775d4ec16",
+    "workload": "ds_infotainment",
+    "received_samples": 558,
+    "sampled_p95_delay_ms": 3.873697,
+    "largest_received_miss_window": 9,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "C",
+    "run": "C-d16a5323c7e783d0",
+    "workload": "ds_plant",
+    "received_samples": 581,
+    "sampled_p95_delay_ms": 3.811949,
+    "largest_received_miss_window": 2,
+    "source_dropped": 0,
+    "reporter_dropped": 1
+  },
+  {
+    "mode": "C",
+    "run": "C-d16a5323c7e783d0",
+    "workload": "ds_brake",
+    "received_samples": 500,
+    "sampled_p95_delay_ms": 2.767228,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "C",
+    "run": "C-d16a5323c7e783d0",
+    "workload": "ds_stability",
+    "received_samples": 578,
+    "sampled_p95_delay_ms": 4.424163,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "C",
+    "run": "C-d16a5323c7e783d0",
+    "workload": "ds_guard",
+    "received_samples": 567,
+    "sampled_p95_delay_ms": 3.768568,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "C",
+    "run": "C-d16a5323c7e783d0",
+    "workload": "ds_telemetry",
+    "received_samples": 581,
+    "sampled_p95_delay_ms": 2.944718,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "C",
+    "run": "C-d16a5323c7e783d0",
+    "workload": "ds_inject",
+    "received_samples": 1,
+    "sampled_p95_delay_ms": 4.435964,
+    "largest_received_miss_window": 2,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "C",
+    "run": "C-d16a5323c7e783d0",
+    "workload": "ds_infotainment",
+    "received_samples": 2,
+    "sampled_p95_delay_ms": 2.581008,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "A",
+    "run": "A-3fcb9c3e7fb7f0c9",
+    "workload": "ds_plant",
+    "received_samples": 579,
+    "sampled_p95_delay_ms": 3.550134,
+    "largest_received_miss_window": 1,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "A",
+    "run": "A-3fcb9c3e7fb7f0c9",
+    "workload": "ds_brake",
+    "received_samples": 578,
+    "sampled_p95_delay_ms": 3.726108,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "A",
+    "run": "A-3fcb9c3e7fb7f0c9",
+    "workload": "ds_stability",
+    "received_samples": 578,
+    "sampled_p95_delay_ms": 3.51233,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "A",
+    "run": "A-3fcb9c3e7fb7f0c9",
+    "workload": "ds_guard",
+    "received_samples": 557,
+    "sampled_p95_delay_ms": 3.697979,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "A",
+    "run": "A-3fcb9c3e7fb7f0c9",
+    "workload": "ds_telemetry",
+    "received_samples": 579,
+    "sampled_p95_delay_ms": 2.950528,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "C",
+    "run": "C-390b57938f599c92",
+    "workload": "ds_plant",
+    "received_samples": 579,
+    "sampled_p95_delay_ms": 3.933145,
+    "largest_received_miss_window": 15,
+    "source_dropped": 0,
+    "reporter_dropped": 4
+  },
+  {
+    "mode": "C",
+    "run": "C-390b57938f599c92",
+    "workload": "ds_brake",
+    "received_samples": 490,
+    "sampled_p95_delay_ms": 3.45344,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "C",
+    "run": "C-390b57938f599c92",
+    "workload": "ds_stability",
+    "received_samples": 487,
+    "sampled_p95_delay_ms": 3.533341,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "C",
+    "run": "C-390b57938f599c92",
+    "workload": "ds_guard",
+    "received_samples": 571,
+    "sampled_p95_delay_ms": 2.530515,
+    "largest_received_miss_window": 1,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "C",
+    "run": "C-390b57938f599c92",
+    "workload": "ds_telemetry",
+    "received_samples": 505,
+    "sampled_p95_delay_ms": 3.133336,
+    "largest_received_miss_window": 1,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "C",
+    "run": "C-390b57938f599c92",
+    "workload": "ds_inject",
+    "received_samples": 1,
+    "sampled_p95_delay_ms": 4.156142,
+    "largest_received_miss_window": 1,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "C",
+    "run": "C-390b57938f599c92",
+    "workload": "ds_infotainment",
+    "received_samples": 2,
+    "sampled_p95_delay_ms": 2.982385,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "A",
+    "run": "A-802e224c632d7791",
+    "workload": "ds_plant",
+    "received_samples": 575,
+    "sampled_p95_delay_ms": 4.136007,
+    "largest_received_miss_window": 10,
+    "source_dropped": 0,
+    "reporter_dropped": 1
+  },
+  {
+    "mode": "A",
+    "run": "A-802e224c632d7791",
+    "workload": "ds_brake",
+    "received_samples": 564,
+    "sampled_p95_delay_ms": 5.249117,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "A",
+    "run": "A-802e224c632d7791",
+    "workload": "ds_stability",
+    "received_samples": 561,
+    "sampled_p95_delay_ms": 4.147484,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "A",
+    "run": "A-802e224c632d7791",
+    "workload": "ds_guard",
+    "received_samples": 562,
+    "sampled_p95_delay_ms": 5.10334,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "A",
+    "run": "A-802e224c632d7791",
+    "workload": "ds_telemetry",
+    "received_samples": 575,
+    "sampled_p95_delay_ms": 4.632214,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "B",
+    "run": "B-92b59326ceb0703f",
+    "workload": "ds_plant",
+    "received_samples": 560,
+    "sampled_p95_delay_ms": 4.227893,
+    "largest_received_miss_window": 7,
+    "source_dropped": 0,
+    "reporter_dropped": 1
+  },
+  {
+    "mode": "B",
+    "run": "B-92b59326ceb0703f",
+    "workload": "ds_brake",
+    "received_samples": 502,
+    "sampled_p95_delay_ms": 4.566387,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "B",
+    "run": "B-92b59326ceb0703f",
+    "workload": "ds_stability",
+    "received_samples": 507,
+    "sampled_p95_delay_ms": 4.38423,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "B",
+    "run": "B-92b59326ceb0703f",
+    "workload": "ds_guard",
+    "received_samples": 558,
+    "sampled_p95_delay_ms": 6.297269,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "B",
+    "run": "B-92b59326ceb0703f",
+    "workload": "ds_telemetry",
+    "received_samples": 560,
+    "sampled_p95_delay_ms": 6.112748,
+    "largest_received_miss_window": 0,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "B",
+    "run": "B-92b59326ceb0703f",
+    "workload": "ds_inject",
+    "received_samples": 560,
+    "sampled_p95_delay_ms": 4.604784,
+    "largest_received_miss_window": 5,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  },
+  {
+    "mode": "B",
+    "run": "B-92b59326ceb0703f",
+    "workload": "ds_infotainment",
+    "received_samples": 560,
+    "sampled_p95_delay_ms": 3.797007,
+    "largest_received_miss_window": 4,
+    "source_dropped": 0,
+    "reporter_dropped": 0
+  }
+]

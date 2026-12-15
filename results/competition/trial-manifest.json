@@ -1,0 +1,191 @@
+[
+  {
+    "run": "A-0557b827ae81e8e6",
+    "command": {
+      "action": "start",
+      "mode": "A",
+      "scenario": "MOVING_OBSTACLE",
+      "duration": 60
+    },
+    "start_ack": {
+      "id": "0557b827ae81e8e6",
+      "result": "ok",
+      "state": "running",
+      "run": "A-0557b827ae81e8e6"
+    },
+    "completion_ack": {
+      "id": "554fb3ccbeacbf66",
+      "result": "ok",
+      "state": "completed",
+      "run": "A-0557b827ae81e8e6"
+    }
+  },
+  {
+    "run": "A-3fcb9c3e7fb7f0c9",
+    "command": {
+      "action": "start",
+      "mode": "A",
+      "scenario": "MOVING_OBSTACLE",
+      "duration": 60
+    },
+    "start_ack": {
+      "id": "3fcb9c3e7fb7f0c9",
+      "result": "ok",
+      "state": "running",
+      "run": "A-3fcb9c3e7fb7f0c9"
+    },
+    "completion_ack": {
+      "id": "d5092d26c7113b7c",
+      "result": "ok",
+      "state": "completed",
+      "run": "A-3fcb9c3e7fb7f0c9"
+    }
+  },
+  {
+    "run": "A-802e224c632d7791",
+    "command": {
+      "action": "start",
+      "mode": "A",
+      "scenario": "MOVING_OBSTACLE",
+      "duration": 60
+    },
+    "start_ack": {
+      "id": "802e224c632d7791",
+      "result": "ok",
+      "state": "running",
+      "run": "A-802e224c632d7791"
+    },
+    "completion_ack": {
+      "id": "60ca2b47a5e08cbe",
+      "result": "ok",
+      "state": "completed",
+      "run": "A-802e224c632d7791"
+    }
+  },
+  {
+    "run": "B-3e0d2b2775d4ec16",
+    "command": {
+      "action": "start",
+      "mode": "B",
+      "scenario": "MOVING_OBSTACLE",
+      "duration": 60
+    },
+    "start_ack": {
+      "id": "3e0d2b2775d4ec16",
+      "result": "ok",
+      "state": "running",
+      "run": "B-3e0d2b2775d4ec16"
+    },
+    "completion_ack": {
+      "id": "3a25c5dfdce0a635",
+      "result": "ok",
+      "state": "completed",
+      "run": "B-3e0d2b2775d4ec16"
+    }
+  },
+  {
+    "run": "B-92b59326ceb0703f",
+    "command": {
+      "action": "start",
+      "mode": "B",
+      "scenario": "MOVING_OBSTACLE",
+      "duration": 60
+    },
+    "start_ack": {
+      "id": "92b59326ceb0703f",
+      "result": "ok",
+      "state": "running",
+      "run": "B-92b59326ceb0703f"
+    },
+    "completion_ack": {
+      "id": "7256f1eab36201ad",
+      "result": "ok",
+      "state": "completed",
+      "run": "B-92b59326ceb0703f"
+    }
+  },
+  {
+    "run": "B-a0619ed5092e1a0e",
+    "command": {
+      "action": "start",
+      "mode": "B",
+      "scenario": "MOVING_OBSTACLE",
+      "duration": 60
+    },
+    "start_ack": {
+      "id": "a0619ed5092e1a0e",
+      "result": "ok",
+      "state": "running",
+      "run": "B-a0619ed5092e1a0e"
+    },
+    "completion_ack": {
+      "id": "8f9b8d09df714736",
+      "result": "ok",
+      "state": "completed",
+      "run": "B-a0619ed5092e1a0e"
+    }
+  },
+  {
+    "run": "C-17501843ab2754f3",
+    "command": {
+      "action": "start",
+      "mode": "C",
+      "scenario": "MOVING_OBSTACLE",
+      "duration": 60
+    },
+    "start_ack": {
+      "id": "17501843ab2754f3",
+      "result": "ok",
+      "state": "running",
+      "run": "C-17501843ab2754f3"
+    },
+    "completion_ack": {
+      "id": "b051d15802148004",
+      "result": "ok",
+      "state": "completed",
+      "run": "C-17501843ab2754f3"
+    }
+  },
+  {
+    "run": "C-390b57938f599c92",
+    "command": {
+      "action": "start",
+      "mode": "C",
+      "scenario": "MOVING_OBSTACLE",
+      "duration": 60
+    },
+    "start_ack": {
+      "id": "390b57938f599c92",
+      "result": "ok",
+      "state": "running",
+      "run": "C-390b57938f599c92"
+    },
+    "completion_ack": {
+      "id": "3aa56b31d44b7143",
+      "result": "ok",
+      "state": "completed",
+      "run": "C-390b57938f599c92"
+    }
+  },
+  {
+    "run": "C-d16a5323c7e783d0",
+    "command": {
+      "action": "start",
+      "mode": "C",
+      "scenario": "MOVING_OBSTACLE",
+      "duration": 60
+    },
+    "start_ack": {
+      "id": "d16a5323c7e783d0",
+      "result": "ok",
+      "state": "running",
+      "run": "C-d16a5323c7e783d0"
+    },
+    "completion_ack": {
+      "id": "3f2d7f5359d2f8ad",
+      "result": "ok",
+      "state": "completed",
+      "run": "C-d16a5323c7e783d0"
+    }
+  }
+]

@@ -197,6 +197,16 @@ The workload table CPU estimate uses sampled thread CPU time over the release wi
 
 ### Submission evidence and video
 
+The public implementation is at https://github.com/Jashwanth12707/deadlineshield. The integrated source, dashboard, assets and instructions were published in commit bcb391a on 2026-12-15. The local tree can contain subsequent measurement reports. Verify the final commit before submission.
+
+Suggested project description
+
+DeadlineShield is a QNX 8.0 automotive computing demonstration that monitors periodic applications while a simulated vehicle approaches a slowing lead vehicle. Native QNX message passing connects the vehicle plant and controllers. A local supervisor evaluates repeated deadline and release-delay excursions and can suspend noncritical workloads, then restore them after recovery. A separate Windows dashboard receives measured telemetry, shows the vehicle and workload timing, and sends authenticated experiment commands. Repeated baseline, unprotected-load and protected-load trials expose both critical-task timing and the throughput cost of intervention. The project demonstrates application supervision on a VM and does not claim vehicle safety certification or hard real-time guarantees.
+
+For bridge-only capture when SSH is unavailable, keep the configured Node bridge and ds_control running on an idle VM. Run node tools/capture_bridge_trials.mjs 3 from the repository root. It executes nine 60-second trials through the existing signed control channel and saves NDJSON packets, accepted command IDs and completion acknowledgements under build/bridge-trials-<timestamp>. sampled-summary.json describes received samples and the largest observed sliding-window miss count. It cannot provide complete cycle totals or verify deployed hashes. This output differs from the per-cycle comparison.csv produced over SSH. Preserve both forms of evidence with their measurement limitations.
+
+The dashboard comparison importer accepts either per-cycle comparison.csv or bridge sampled-summary.json. It labels the two measurement sources differently. Snapshot summaries show the mean of each run's largest received miss window and leave throughput unavailable. They must not be read as complete experiment miss totals.
+
 The target is QNX 8.0.0 x86_64 in the existing qnx8_vm virtual machine, built with QNX SDP 8.0 qcc using the gcc_ntox86_64 variant on Windows. Keep the top-level Apache 2.0 LICENSE and the model attribution under dashboard/public/models. Publish all required source, Makefiles, dashboard package-lock, model and documentation. Exclude control keys, credentials, node_modules, local backups and generated build directories. A qcc build log, matching deployed ELF hashes, QNX uname output and actual integration logs demonstrate QNX use.
 
 Use a video below 180 seconds. Explain the computing problem in the first 20 seconds. Show the same obstacle scenario under A, B and C, then show the recorded comparison and workload throughput. Include QNX terminal output with actual process scheduling and clean shutdown. If no timing improvement occurs, state that measured result. Use the final seconds for the public source URL, reproducible commands and limitations. Keep third-party logos and music out of the recording unless authorized. Suggested category is Automotive and Mobility.

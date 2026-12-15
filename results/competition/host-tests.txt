@@ -1,0 +1,8 @@
+make: Entering directory 'D:/projects/deadlineshield/src/qnx'
+C:/MinGW/bin/gcc -std=c99 -Wall -Wextra -pedantic -I. -o "../../build/automotive-x86_64-debug/test_brake_model" tests/test_brake_model.c -lm
+../../build/automotive-x86_64-debug/test_brake_model.exe
+host brake model checks passed (8 scenarios plus invalid input)
+C:/MinGW/bin/gcc -std=c99 -Wall -Wextra -pedantic -DDS_HOST_MODEL_TEST -I. -o "../../build/automotive-x86_64-debug/test_plant_model" tests/test_plant_model.c -lm
+../../build/automotive-x86_64-debug/test_plant_model.exe
+host plant model checks passed (physical checks and eight 60-second steering scenarios)
+make: Leaving directory 'D:/projects/deadlineshield/src/qnx'

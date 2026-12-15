@@ -1,0 +1,14 @@
+make: Entering directory 'D:/projects/deadlineshield/src/qnx'
+mkdir -p "../../build/automotive-x86_64-debug"
+qcc -Vgcc_ntox86_64 -Wall -Wextra -g -O0 -o "../../build/automotive-x86_64-debug/ds_task" ds_task.c
+qcc -Vgcc_ntox86_64 -Wall -Wextra -g -O0 -o "../../build/automotive-x86_64-debug/ds_plant" ds_plant.c -lm
+qcc -Vgcc_ntox86_64 -Wall -Wextra -g -O0 -o "../../build/automotive-x86_64-debug/ds_brake" ds_brake.c -lm
+qcc -Vgcc_ntox86_64 -Wall -Wextra -g -O0 -o "../../build/automotive-x86_64-debug/ds_stability" ds_stability.c -lm
+qcc -Vgcc_ntox86_64 -Wall -Wextra -g -O0 -o "../../build/automotive-x86_64-debug/ds_guard" ds_guard.c -lm -lsocket
+qcc -Vgcc_ntox86_64 -Wall -Wextra -g -O0 -o "../../build/automotive-x86_64-debug/ds_infotainment" ds_infotainment.c -lm
+qcc -Vgcc_ntox86_64 -Wall -Wextra -g -O0 -o "../../build/automotive-x86_64-debug/ds_inject" ds_inject.c
+qcc -Vgcc_ntox86_64 -Wall -Wextra -g -O0 -o "../../build/automotive-x86_64-debug/ds_telemetry" ds_telemetry.c -lm -lsocket
+qcc -Vgcc_ntox86_64 -Wall -Wextra -g -O0 -o "../../build/automotive-x86_64-debug/ds_launcher" ds_launcher.c
+qcc -Vgcc_ntox86_64 -Wall -Wextra -g -O0 -o "../../build/automotive-x86_64-debug/ds_control" ds_control.c -lsocket -lcrypto
+qcc -Vgcc_ntox86_64 -Wall -Wextra -g -O0 -o "../../build/automotive-x86_64-debug/test_plant_ipc" tests/test_plant_ipc.c
+make: Leaving directory 'D:/projects/deadlineshield/src/qnx'

@@ -282,8 +282,8 @@ function App() {
           p.type==='vehicle' && p.run_id===vehicle?.run_id)}/>
       <Supervisor p={system} stale={systemStale||runEnded} events={events}/>
       <WorkloadTable workloads={workloads} stale={systemStale||runEnded}/>
-      <PerformancePanel workloads={workloads} series={series}/>
       <Comparison/>
+      <PerformancePanel workloads={workloads} series={series}/>
       <EventPanel events={events}/>
     </div>
     <footer>System {system?.run_id??'—'} · {formatAgo(system?.received_at_unix_ms,now)} · queue drops {system?.queue_dropped??'—'} · UDP gaps {system?.sequence_gaps??'—'} · exporter drops {system?.dropped??'—'} {vehicle&&system&&vehicle.run_id!==system.run_id?' · Different vehicle and system runs':''}</footer>
