@@ -33,6 +33,8 @@ The sampled brake delay was lower in C than B. Stability did not show a consiste
 
 ## Reproduce
 
+A fresh clone of public commit 0b36f57 was checked on 2026-12-15. All ten applications and test_plant_ipc compiled with QNX SDP 8.0 qcc. A clean npm ci completed, the dashboard production build passed, and four local bridge/control tests passed. The separate VM-only Node test was skipped. The production build emits a JavaScript bundle-size advisory. Actual QNX control and workload tests for the installed VM build are retained separately in this evidence package.
+
 With the existing configured bridge and an idle ds_control service, run node tools/capture_bridge_trials.mjs 3. With authenticated SSH and a verified deployment, use python -B tools/compare_qnx.py --repeats 3 for complete task CSV collection and throughput calculations. See DEMO.md.
 
 Import sampled-summary.json into the dashboard Experiment comparison panel. qnx-trials.zip contains the raw NDJSON, commands, health snapshots, and acknowledgements. The zip SHA-256 is 2cfb0ba71821832ccb9e37c0c961083c5557d3095ec1312db378bc3b4897c647.

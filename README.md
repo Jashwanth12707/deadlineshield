@@ -1,5 +1,9 @@
 # DeadlineShield QNX process launcher
 
+DeadlineShield monitors periodic automotive applications on QNX 8.0 and can suspend background workloads when it detects repeated timing degradation. A simulated lead-vehicle braking scenario connects the vehicle model, controllers, native QNX IPC and workload supervisor. The Windows dashboard displays measured vehicle state, workload timing, authenticated experiment status and recorded comparisons.
+
+Start with [DEMO.md](DEMO.md) for installation, authenticated control, measurement definitions and experiment commands. [Recorded QNX trial evidence](results/competition/README.md) includes nine completed A/B/C runs, raw received telemetry, actual control acknowledgements, QNX build output and measurement limitations. The results are exploratory and mixed. They demonstrate workload intervention without establishing an across-the-board timing improvement.
+
 ## Build
 
 The source of truth is `D:/projects/deadlineshield`; the Momentics project
